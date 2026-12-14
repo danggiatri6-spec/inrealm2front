@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/preview/:ticket",
+      "destination": "/viewer/index.html"
+    }
+  ]
+}

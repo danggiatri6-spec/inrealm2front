@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="inrealm-cloud-api-base" content="http://127.0.0.1:8000" />
+  <meta name="referrer" content="no-referrer" />
+  <title>InRealm2 Scene Preview</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d10; color: #e8eaed; font-family: system-ui, sans-serif; }
+    #c { display: block; width: 100%; height: 100%; }
+    #hud {
+      position: absolute; left: 12px; bottom: 12px; padding: 10px 14px;
+      background: rgba(12, 15, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px; font-size: 13px; max-width: min(460px, 92vw); line-height: 1.45;
+      backdrop-filter: blur(8px); display: flex; align-items: center; gap: 12px;
+    }
+    #hud .meta { flex: 1; min-width: 0; }
+    #hud strong { color: #9ecbff; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #hud .sub { color: #9aa3af; font-size: 12px; }
+    #resetBtn {
+      background: rgba(255, 255, 255, 0.08); color: #e8eaed; border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; white-space: nowrap;
+    }
+    #resetBtn:hover { background: rgba(255, 255, 255, 0.16); }
+    #err {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.78); padding: 24px; text-align: center;
+    }
+    #err.visible { display: flex; }
+    #err .box { background: #1a1f27; border: 1px solid #3a4555; border-radius: 12px; padding: 20px 24px; max-width: 480px; }
+    #err h2 { margin-bottom: 8px; font-size: 1.15rem; }
+    #err p { color: #cbd5e1; font-size: 0.92rem; line-height: 1.5; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="../config.js"></script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div class="meta"><span id="hudText">Loading scene…</span></div>
+    <button id="resetBtn" type="button" title="Reset camera (R)" style="display:none;">Reset View</button>
+  </div>
+  <div id="err"><div class="box"><h2>Preview unavailable</h2><p id="errMsg"></p></div></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const hudText = document.getElementById('hudText');
+    const resetBtn = document.getElementById('resetBtn');
+    const errBox = document.getElementById('err');
+    const errMsg = document.getElementById('errMsg');
+
+    function fail(msg) {
+      errMsg.textContent = msg;
+      errBox.classList.add('visible');
+      document.getElementById('hud').style.display = 'none';
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // Extract single-use preview ticket from ?ticket=... or /preview/{ticket}
+    const searchParams = new URLSearchParams(location.search);
+    const parts = location.pathname.split('/').filter(Boolean);
+    const lastSeg = parts[parts.length - 1];
+    const ticket = searchParams.get('ticket') || (
+      lastSeg && lastSeg !== 'preview' && lastSeg !== 'viewer' && lastSeg !== 'index.html'
+        ? lastSeg
+        : null
+    );
+    if (!ticket) {
+      fail('Missing preview ticket in URL.');
+      throw new Error('Missing preview ticket');
+    }
+
+    // Trusted Cloud API origin from Viewer configuration
+    const CLOUD_ORIGIN = new URL(window.INREALM_CONFIG?.apiBaseUrl || 'http://127.0.0.1:8000').origin;
+    const DELIVERY_PATH_PREFIX = '/api/v1/delivery/assets/';
+    const SHA256_RE = /^[0-9a-f]{64}$/;
+
+    // Validate asset grant URL strictly per HTTP API Contract v1 Section 5
+    function validateAssetGrant(entry) {
+      if (!entry || typeof entry.url !== 'string' || typeof entry.sha256 !== 'string') {
+        throw new Error('Malformed asset grant metadata');
+      }
+      if (!SHA256_RE.test(entry.sha256)) {
+        throw new Error(`Invalid expected SHA-256 for asset: ${entry.path || 'unknown'}`);
+      }
+      let parsed;
+      try {
+        parsed = new URL(entry.url);
+      } catch (_) {
+        throw new Error(`Invalid asset URL for: ${entry.path || 'unknown'}`);
+      }
+      if (parsed.origin !== CLOUD_ORIGIN) {
+        throw new Error(`Asset origin mismatch for: ${entry.path || 'unknown'}`);
+      }
+      if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+        throw new Error(`Disallowed URL components in asset grant: ${entry.path || 'unknown'}`);
+      }
+      if (!parsed.pathname.startsWith(DELIVERY_PATH_PREFIX) || parsed.pathname.length <= DELIVERY_PATH_PREFIX.length) {
+        throw new Error(`Invalid asset delivery route for: ${entry.path || 'unknown'}`);
+      }
+      return parsed.href;
+    }
+
+    async function sha256Hex(arrayBuffer) {
+      const digestBuffer = await crypto.subtle.digest('SHA-256', arrayBuffer);
+      const bytes = new Uint8Array(digestBuffer);
+      let hex = '';
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, '0');
+      }
+      return hex;
+    }
+
+    // Fetch raw asset bytes with no-store, reject redirects, and verify SHA-256 before decoding
+    async function fetchVerifiedAssetBytes(assets, logicalPath) {
+      const entry = assets.find(x => x.path === logicalPath);
+      if (!entry) return null;
+      const safeUrl = validateAssetGrant(entry);
+      const res = await fetch(safeUrl, {
+        method: 'GET',
+        cache: 'no-store',
+        redirect: 'error',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      });
+      if (!res.ok) {
+        throw new Error(`Asset download failed (${res.status}) for ${logicalPath}`);
+      }
+      const buffer = await res.arrayBuffer();
+      const actualDigest = await sha256Hex(buffer);
+      if (actualDigest !== entry.sha256) {
+        throw new Error(`SHA-256 integrity mismatch for ${logicalPath}`);
+      }
+      return {
+        buffer,
+        mediaType: entry.media_type || res.headers.get('content-type') || 'application/octet-stream',
+      };
+    }
+
+    // Optional ?region_name=... forwards multi-layer region aggregation to backend
+    const regionNameParam = searchParams.get('region_name');
+
+    // Redeem one-time preview ticket (do not retry automatically on failure)
+    async function loadBootstrap() {
+      const qs = regionNameParam ? `?region_name=${encodeURIComponent(regionNameParam)}` : '';
+      const res = await fetch(`${CLOUD_ORIGIN}/api/v1/preview/${encodeURIComponent(ticket)}${qs}`, {
+        method: 'GET',
+        cache: 'no-store',
+        redirect: 'error',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      });
+      if (!res.ok) {
+        const t = await res.text();
+        throw new Error(`Ticket error (${res.status}): ${t.slice(0, 200)}`);
+      }
+      return res.json();
+    }
+
+    const canvas = document.getElementById('c');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0d10);
+
+    const initialCameraPos = new THREE.Vector3(0, 1.6, 4);
+    const initialTarget = new THREE.Vector3(0, 1.2, 0);
+
+    const camera = new THREE.PerspectiveCamera(70, 2, 0.1, 5000);
+    camera.position.copy(initialCameraPos);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.target.copy(initialTarget);
+    controls.maxDistance = 200;
+    controls.minDistance = 0.5;
+
+    function resetCamera() {
+      camera.position.copy(initialCameraPos);
+      controls.target.copy(initialTarget);
+      controls.update();
+    }
+    resetBtn.addEventListener('click', resetCamera);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'r' || e.key === 'R') resetCamera();
+    });
+
+    // Soft fill so models are visible without environment
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const dir = new THREE.DirectionalLight(0xffffff, 0.85);
+    dir.position.set(5, 10, 7);
+    scene.add(dir);
+
+    function resize() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (canvas.width !== w || canvas.height !== h) {
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    const animatedWaterMeshes = [];
+    let weatherSystem = null;
+    const clock = new THREE.Clock();
+
+    function animate() {
+      resize();
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      for (const w of animatedWaterMeshes) {
+        if (w.material?.uniforms?.uTime) {
+          w.material.uniforms.uTime.value = elapsed;
+        }
+      }
+      if (weatherSystem) {
+        weatherSystem.update(dt, camera.position);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    async function loadVerifiedTexture(assets, logicalPath, isSrgb = true) {
+      if (!logicalPath) return null;
+      const verified = await fetchVerifiedAssetBytes(assets, logicalPath);
+      if (!verified) return null;
+      const blob = new Blob([verified.buffer], { type: verified.mediaType });
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const loader = new THREE.TextureLoader();
+        const tex = await new Promise((resolve, reject) => {
+          loader.load(objectUrl, resolve, undefined, reject);
+        });
+        tex.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+
+    async function decodeHeightmapData(assets, logicalPath) {
+      const verified = await fetchVerifiedAssetBytes(assets, logicalPath);
+      if (!verified) return null;
+      const blob = new Blob([verified.buffer], { type: verified.mediaType });
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = objectUrl;
+        });
+        const off = document.createElement('canvas');
+        off.width = img.width;
+        off.height = img.height;
+        const ctx = off.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, img.width, img.height);
+        return { width: img.width, height: img.height, pixels: imgData.data };
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+
+    function normalizeWeather(raw) {
+      const v = String(raw || 'clear').trim().toLowerCase().replace(/-/g, '_');
+      return ['clear', 'overcast', 'light_rain', 'heavy_rain', 'snow'].includes(v) ? v : 'clear';
+    }
+
+    function setupWeather(weatherName, intensityRaw) {
+      if (weatherSystem) {
+        scene.remove(weatherSystem.points);
+        weatherSystem.points.geometry.dispose();
+        weatherSystem.points.material.dispose();
+        weatherSystem = null;
+      }
+      const weather = normalizeWeather(weatherName);
+      const intensity = typeof intensityRaw === 'number' && Number.isFinite(intensityRaw)
+        ? Math.max(0, Math.min(1, intensityRaw))
+        : (weather === 'heavy_rain' ? 0.9 : weather === 'snow' ? 0.65 : weather === 'light_rain' ? 0.45 : weather === 'overcast' ? 0.4 : 0);
+
+      if (weather === 'clear') {
+        scene.fog = new THREE.FogExp2(0x88b8d8, 0.0012);
+        return;
+      }
+      if (weather === 'overcast') {
+        scene.background = new THREE.Color(0x52606d);
+        scene.fog = new THREE.FogExp2(0x6b7785, 0.0045 + intensity * 0.003);
+        dir.intensity = 0.45;
+        return;
+      }
+      const isSnow = weather === 'snow';
+      const isHeavy = weather === 'heavy_rain';
+      scene.background = new THREE.Color(isSnow ? 0x6c7a89 : isHeavy ? 0x2c3642 : 0x3e4c59);
+      scene.fog = new THREE.FogExp2(isSnow ? 0x8ea0b2 : 0x3f4c59, isHeavy ? 0.009 : 0.0055);
+      dir.intensity = isHeavy ? 0.35 : 0.55;
+
+      const count = isHeavy ? 3200 : isSnow ? 2000 : 1400;
+      const spread = 140;
+      const height = 70;
+      const positions = new Float32Array(count * 3);
+      const speeds = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        positions[i * 3 + 0] = (Math.random() - 0.5) * spread;
+        positions[i * 3 + 1] = Math.random() * height;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * spread;
+        speeds[i] = isSnow ? (1.8 + Math.random() * 1.4) : (isHeavy ? 28 + Math.random() * 10 : 18 + Math.random() * 6);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({
+        color: isSnow ? 0xf2f7ff : 0xb8d4f0,
+        size: isSnow ? 0.45 : (isHeavy ? 0.28 : 0.22),
+        transparent: true,
+        opacity: isSnow ? 0.85 : (isHeavy ? 0.65 : 0.5),
+        depthWrite: false,
+      });
+      const points = new THREE.Points(geo, mat);
+      points.frustumCulled = false;
+      scene.add(points);
+
+      weatherSystem = {
+        points,
+        update(dt, camPos) {
+          points.position.set(camPos.x, 0, camPos.z);
+          const pos = geo.attributes.position.array;
+          for (let i = 0; i < count; i++) {
+            pos[i * 3 + 1] -= speeds[i] * dt;
+            if (isSnow) {
+              pos[i * 3 + 0] += Math.sin(clock.elapsedTime * 1.2 + i) * 0.45 * dt;
+            }
+            if (pos[i * 3 + 1] < -5) {
+              pos[i * 3 + 1] = height;
+            }
+          }
+          geo.attributes.position.needsUpdate = true;
+        },
+      };
+    }
+
+    async function loadTerrainV2(manifest, assets, group) {
+      const t = manifest?.terrain;
+      if (!t || typeof t.heightmap !== 'string') return false;
+      hudText.textContent = 'Loading heightmap terrain…';
+      const hm = await decodeHeightmapData(assets, t.heightmap);
+      if (!hm) return false;
+
+      const sizeX = Array.isArray(t.sizeMeters) ? Number(t.sizeMeters[0]) || 128 : 128;
+      const sizeZ = Array.isArray(t.sizeMeters) ? Number(t.sizeMeters[1]) || 128 : 128;
+      const minH = Array.isArray(t.heightRangeMeters) ? Number(t.heightRangeMeters[0]) : -4;
+      const maxH = Array.isArray(t.heightRangeMeters) ? Number(t.heightRangeMeters[1]) : 28;
+      const segX = Math.max(1, Math.min(hm.width - 1, 128));
+      const segZ = Math.max(1, Math.min(hm.height - 1, 128));
+
+      const geo = new THREE.PlaneGeometry(sizeX, sizeZ, segX, segZ);
+      geo.rotateX(-Math.PI / 2);
+      const posAttr = geo.attributes.position;
+      const uvAttr = geo.attributes.uv;
+      for (let i = 0; i < posAttr.count; i++) {
+        const u = Math.max(0, Math.min(1, uvAttr.getX(i)));
+        const v = Math.max(0, Math.min(1, 1 - uvAttr.getY(i)));
+        const px = Math.min(hm.width - 1, Math.floor(u * (hm.width - 1)));
+        const py = Math.min(hm.height - 1, Math.floor(v * (hm.height - 1)));
+        const normH = hm.pixels[(py * hm.width + px) * 4] / 255.0;
+        posAttr.setY(i, minH + normH * (maxH - minH));
+      }
+      geo.computeVertexNormals();
+
+      const splatTex = t.splatmap ? await loadVerifiedTexture(assets, t.splatmap, false) : null;
+      const sandTex = t.materials?.sand?.texture ? await loadVerifiedTexture(assets, t.materials.sand.texture, true) : null;
+      const grassTex = t.materials?.grass?.texture ? await loadVerifiedTexture(assets, t.materials.grass.texture, true) : null;
+      const rockTex = t.materials?.rock?.texture ? await loadVerifiedTexture(assets, t.materials.rock.texture, true) : null;
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uLightDir: { value: new THREE.Vector3(0.45, 0.78, 0.42).normalize() },
+          uMinH: { value: minH },
+          uMaxH: { value: maxH },
+          uHasSplat: { value: splatTex ? 1.0 : 0.0 },
+          uSplatMap: { value: splatTex },
+          uHasSandTex: { value: sandTex ? 1.0 : 0.0 },
+          uSandTex: { value: sandTex },
+          uHasGrassTex: { value: grassTex ? 1.0 : 0.0 },
+          uGrassTex: { value: grassTex },
+          uHasRockTex: { value: rockTex ? 1.0 : 0.0 },
+          uRockTex: { value: rockTex },
+          uFogColor: { value: new THREE.Color(0x88b8d8) },
+          uFogDensity: { value: 0.0012 },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uLightDir;
+          uniform float uMinH;
+          uniform float uMaxH;
+          uniform float uHasSplat;
+          uniform sampler2D uSplatMap;
+          uniform float uHasSandTex;
+          uniform sampler2D uSandTex;
+          uniform float uHasGrassTex;
+          uniform sampler2D uGrassTex;
+          uniform float uHasRockTex;
+          uniform sampler2D uRockTex;
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec2 tileUv = vUv * 16.0;
+            vec3 sandCol = uHasSandTex > 0.5 ? texture2D(uSandTex, tileUv).rgb : vec3(0.76, 0.69, 0.50);
+            vec3 grassCol = uHasGrassTex > 0.5 ? texture2D(uGrassTex, tileUv).rgb : vec3(0.24, 0.45, 0.21);
+            vec3 rockCol = uHasRockTex > 0.5 ? texture2D(uRockTex, tileUv).rgb : vec3(0.42, 0.41, 0.40);
+            vec3 w;
+            if (uHasSplat > 0.5) {
+              w = texture2D(uSplatMap, vUv).rgb;
+            } else {
+              float h = clamp((vWorldPos.y - uMinH) / max(0.001, uMaxH - uMinH), 0.0, 1.0);
+              float slope = 1.0 - clamp(vNormalW.y, 0.0, 1.0);
+              w.r = smoothstep(0.32, 0.08, h);
+              w.b = smoothstep(0.18, 0.48, slope) + smoothstep(0.65, 0.92, h);
+              w.g = max(0.0, 1.0 - w.r - w.b);
+            }
+            float wsum = max(0.0001, w.r + w.g + w.b);
+            vec3 albedo = (sandCol * w.r + grassCol * w.g + rockCol * w.b) / wsum;
+            float ndl = max(dot(normalize(vNormalW), uLightDir), 0.0);
+            vec3 col = albedo * (0.38 + 0.72 * ndl);
+            float dist = length(cameraPosition - vWorldPos);
+            float fogF = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+            col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      });
+      if (splatTex) {
+        splatTex.wrapS = THREE.ClampToEdgeWrapping;
+        splatTex.wrapT = THREE.ClampToEdgeWrapping;
+      }
+      const mesh = new THREE.Mesh(geo, mat);
+      group.add(mesh);
+
+      if (typeof manifest?.water === 'string') {
+        const wVer = await fetchVerifiedAssetBytes(assets, manifest.water);
+        if (wVer) {
+          const wCfg = JSON.parse(new TextDecoder().decode(wVer.buffer));
+          const wLevel = Number(wCfg.localWaterLevelMeters) || 0;
+          const wSizeX = Array.isArray(wCfg.sizeMeters) ? Number(wCfg.sizeMeters[0]) || sizeX : sizeX;
+          const wSizeZ = Array.isArray(wCfg.sizeMeters) ? Number(wCfg.sizeMeters[1]) || sizeZ : sizeZ;
+          const wAmp = Number(wCfg.waveAmplitude) || 0.15;
+          const wFreq = Number(wCfg.waveFrequency) || 1.5;
+          const sc = Array.isArray(wCfg.shallowColor) ? wCfg.shallowColor : [0.18, 0.72, 0.76, 0.65];
+          const dc = Array.isArray(wCfg.deepColor) ? wCfg.deepColor : [0.03, 0.19, 0.36, 0.92];
+          const wGeo = new THREE.PlaneGeometry(wSizeX * 1.4, wSizeZ * 1.4, 96, 96);
+          wGeo.rotateX(-Math.PI / 2);
+          const wMat = new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            uniforms: {
+              uTime: { value: 0 },
+              uAmp: { value: wAmp },
+              uFreq: { value: wFreq },
+              uShallow: { value: new THREE.Color(sc[0], sc[1], sc[2]) },
+              uDeep: { value: new THREE.Color(dc[0], dc[1], dc[2]) },
+              uAlpha: { value: sc[3] ?? 0.75 },
+            },
+            vertexShader: `
+              uniform float uTime;
+              uniform float uAmp;
+              uniform float uFreq;
+              varying vec3 vWorldPos;
+              void main() {
+                vec3 p = position;
+                p.y += sin(p.x * 0.12 * uFreq + uTime * 1.4) * uAmp * 0.6
+                     + cos(p.z * 0.15 * uFreq - uTime * 1.1) * uAmp * 0.4;
+                vec4 wp = modelMatrix * vec4(p, 1.0);
+                vWorldPos = wp.xyz;
+                gl_Position = projectionMatrix * viewMatrix * wp;
+              }
+            `,
+            fragmentShader: `
+              uniform vec3 uShallow;
+              uniform vec3 uDeep;
+              uniform float uAlpha;
+              varying vec3 vWorldPos;
+              void main() {
+                float r = clamp(length(vWorldPos.xz) / 90.0, 0.0, 1.0);
+                vec3 col = mix(uShallow, uDeep, r);
+                gl_FragColor = vec4(col, mix(uAlpha, 0.9, r));
+              }
+            `,
+          });
+          const waterMesh = new THREE.Mesh(wGeo, wMat);
+          waterMesh.position.y = wLevel;
+          group.add(waterMesh);
+          animatedWaterMeshes.push(waterMesh);
+        }
+      }
+      return true;
+    }
+
+    async function applyEnvironment(manifest, assets) {
+      const env = manifest?.content?.environment || manifest?.environment;
+      if (env && env.weather) {
+        setupWeather(env.weather, env.weatherIntensity);
+      }
+      if (!env || env.type !== 'equirectangular' || !env.image) return;
+      hudText.textContent = 'Downloading environment…';
+      const verified = await fetchVerifiedAssetBytes(assets, env.image);
+      if (!verified) return;
+
+      const blob = new Blob([verified.buffer], { type: verified.mediaType });
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const loader = new THREE.TextureLoader();
+        const tex = await new Promise((resolve, reject) => {
+          loader.load(objectUrl, resolve, undefined, reject);
+        });
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        scene.background = tex;
+        scene.environment = tex;
+        if (typeof env.exposure === 'number' && env.exposure > 0) {
+          renderer.toneMappingExposure = env.exposure;
+        }
+        if (typeof env.rotationDegrees === 'number' && env.rotationDegrees !== 0) {
+          const rad = THREE.MathUtils.degToRad(env.rotationDegrees);
+          initialCameraPos.applyAxisAngle(new THREE.Vector3(0, 1, 0), rad);
+          camera.position.copy(initialCameraPos);
+        }
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+
+    async function loadModels(manifest, assets, group = scene) {
+      const models = manifest?.content?.models || [];
+      const loader = new GLTFLoader();
+      let failedModels = 0;
+      for (let i = 0; i < models.length; i++) {
+        const m = models[i];
+        if (!m || typeof m.asset !== 'string') continue;
+        hudText.textContent = `Loading model ${i + 1} of ${models.length}…`;
+        try {
+          const verified = await fetchVerifiedAssetBytes(assets, m.asset);
+          if (!verified) continue;
+          const gltf = await new Promise((resolve, reject) => {
+            loader.parse(verified.buffer, '', resolve, reject);
+          });
+          const obj = gltf.scene;
+          if (Array.isArray(m.position) && m.position.length === 3) {
+            obj.position.fromArray(m.position);
+          }
+          if (Array.isArray(m.rotation) && m.rotation.length === 4) {
+            obj.quaternion.fromArray(m.rotation);
+          }
+          if (Array.isArray(m.scale) && m.scale.length === 3) {
+            obj.scale.fromArray(m.scale);
+          }
+          group.add(obj);
+        } catch (e) {
+          failedModels += 1;
+          console.warn('Model load failed', m.asset, e);
+        }
+      }
+      return failedModels;
+    }
+
+    try {
+      const data = await loadBootstrap();
+      const layerList = Array.isArray(data.layers) && data.layers.length > 0
+        ? data.layers
+        : [{
+            scene_id: data.scene_id,
+            title: data.title,
+            revision_number: data.revision_number,
+            anchor_position: [0, 0, 0],
+            manifest: data.manifest,
+            assets: data.assets || [],
+          }];
+
+      let totalFailedModels = 0;
+      let hasV2 = false;
+      for (const layer of layerList) {
+        const assets = layer.assets || [];
+        for (const a of assets) {
+          validateAssetGrant(a);
+        }
+        const group = new THREE.Group();
+        if (Array.isArray(layer.anchor_position) && layer.anchor_position.length === 3) {
+          group.position.set(layer.anchor_position[0], layer.anchor_position[2], layer.anchor_position[1]);
+        }
+        scene.add(group);
+        await applyEnvironment(layer.manifest, assets);
+        if (layer.manifest?.formatVersion === 2) {
+          hasV2 = true;
+          await loadTerrainV2(layer.manifest, assets, group);
+        }
+        totalFailedModels += await loadModels(layer.manifest, assets, group);
+      }
+
+      if (hasV2) {
+        initialCameraPos.set(0, 42, 95);
+        initialTarget.set(0, 6, 0);
+        resetCamera();
+      }
+      const layerInfo = layerList.length > 1 ? ` · ${layerList.length} layers` : '';
+      const warnSuffix = totalFailedModels > 0 ? ` · ${totalFailedModels} model(s) skipped` : '';
+      hudText.innerHTML = `<strong>${escapeHtml(data.title || data.scene_id)}</strong><span class="sub">rev ${data.revision_number}${hasV2 ? ' · v2' : ' · v1'}${layerInfo} · orbit / pan / zoom · press R to reset${warnSuffix}</span>`;
+      resetBtn.style.display = 'inline-block';
+    } catch (e) {
+      console.error(e);
+      fail(e.message || String(e));
+    }
+  </script>
+</body>
+</html>

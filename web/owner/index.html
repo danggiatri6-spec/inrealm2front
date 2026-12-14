@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="inrealm-cloud-api-base" content="http://127.0.0.1:8000" />
+  <meta name="referrer" content="no-referrer" />
+  <title>InRealm2 Owner &amp; Admin Console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e14;
+      --panel: #131822;
+      --panel-2: #19202d;
+      --border: #263143;
+      --text: #e6edf3;
+      --muted: #8b98a9;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); display: flex; min-height: 100vh; font-size: 14px; }
+    aside {
+      width: 240px; background: var(--panel); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 18px 12px; flex-shrink: 0;
+    }
+    .brand { font-size: 1.15rem; font-weight: 700; padding: 0 10px 16px; border-bottom: 1px solid var(--border); margin-bottom: 14px; color: #93c5fd; }
+    .brand span { display: block; font-size: 0.75rem; font-weight: 400; color: var(--muted); margin-top: 2px; }
+    nav button {
+      width: 100%; text-align: left; background: transparent; border: none; color: var(--muted);
+      padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 0.92rem; margin-bottom: 4px; font-weight: 500;
+    }
+    nav button:hover { background: var(--panel-2); color: var(--text); }
+    nav button.active { background: rgba(59, 130, 246, 0.16); color: #93c5fd; font-weight: 600; }
+    .auth-box { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); }
+    .auth-box label { display: block; font-size: 0.75rem; color: var(--muted); margin: 8px 0 4px; }
+    .auth-box input { width: 100%; padding: 6px 8px; font-size: 0.82rem; }
+    main { flex: 1; padding: 24px 28px; overflow-y: auto; max-width: 1320px; }
+    header.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+    h1 { font-size: 1.4rem; }
+    .subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .kpi .label { color: var(--muted); font-size: 0.8rem; }
+    .kpi .val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; color: #f8fafc; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+    .card h2 { font-size: 1.05rem; margin-bottom: 12px; color: #f1f5f9; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 900px) { body { flex-direction: column; } aside { width: 100%; } .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 8px 10px; font: inherit;
+    }
+    button.btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 8px;
+      padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 0.86rem; margin-top: 10px; margin-right: 6px;
+    }
+    button.btn:hover { background: var(--accent-hover); }
+    button.btn.sec { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+    button.btn.sec:hover { border-color: #475569; }
+    button.btn.danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    button.btn.sm { padding: 4px 9px; font-size: 0.78rem; margin-top: 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .badge.ok { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .badge.warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .badge.err { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .badge.info { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .progress-bar { width: 100%; height: 8px; background: var(--panel-2); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+    #toast {
+      position: fixed; right: 18px; bottom: 18px; background: #1e293b; border: 1px solid #334155;
+      color: #f8fafc; padding: 10px 14px; border-radius: 10px; font-size: 0.86rem; max-width: 420px;
+      display: none; z-index: 99; box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+    }
+  
+    /* P0: Gateway Heartbeat Telemetry Bar */
+    .gw-telemetry-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+    }
+    .gw-status-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .gw-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+    }
+    .gw-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .gw-dot.online {
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+    }
+    .gw-dot.offline {
+      background: #ef4444;
+    }
+    /* P1: Altitude Tier Badges & Edit Modal */
+    .alt-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      margin-top: 3px;
+    }
+    .alt-ground { background: #14532d; color: #86efac; }
+    .alt-low    { background: #1e3a8a; color: #93c5fd; }
+    .alt-sky    { background: #581c87; color: #e9d5ff; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px;
+      color: #f8fafc;
+    }
+
+  </style>
+  <script src="../config.js"></script>
+</head>
+<body>
+  <aside>
+    <div class="brand">InRealm2 Console<span>GLB Scene &amp; SL Deployment</span></div>
+    <nav id="nav">
+      <button class="active" data-page="dashboard">1. Dashboard</button>
+      <button data-page="scenes">2. Scene Management</button>
+      <button data-page="assets">3. Asset Management</button>
+      <button data-page="publishing">4. Publishing &amp; Packs</button>
+      <button data-page="gateways">5. Gateways &amp; Regions</button>
+      <button data-page="deployments">6. SL Deployments</button>
+    </nav>
+    <div class="auth-box">
+      <label>Cloud API Base</label>
+      <input id="apiBase" placeholder="http://127.0.0.1:8000" />
+      <label>Owner API Key (Session Memory)</label>
+      <input id="apiKey" type="password" placeholder="Enter Owner API Key" />
+      <button class="btn" style="width:100%" onclick="refreshAll()">Connect &amp; Sync</button>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">Dashboard</h1>
+        <div class="subtitle" id="connStatus">Configure Owner API key on the left and click Connect &amp; Sync.</div>
+      </div>
+      <div>
+        <button class="btn sec" onclick="refreshAll()">Refresh Data</button>
+      </div>
+    </header>
+
+    <!-- PAGE 1: DASHBOARD -->
+    <section id="page-dashboard" class="page active">
+      <div class="kpis">
+        <div class="kpi"><div class="label">Total Scenes</div><div class="val" id="kpiScenes">0</div></div>
+        <div class="kpi"><div class="label">Published Scenes</div><div class="val" id="kpiPublished">0</div></div>
+        <div class="kpi"><div class="label">Draft Scenes</div><div class="val" id="kpiDrafts">0</div></div>
+        <div class="kpi"><div class="label">Tracked Assets</div><div class="val" id="kpiAssets">0</div></div>
+        <div class="kpi"><div class="label">Registered Gateways</div><div class="val" id="kpiGateways">0</div></div>
+        <div class="kpi"><div class="label">Active Regions</div><div class="val" id="kpiRegions">0</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Recent Published Scenes</h2>
+          <table>
+            <thead><tr><th>Scene</th><th>Rev</th><th>Visibility</th><th>Updated</th></tr></thead>
+            <tbody id="dashPublishedBody"><tr><td colspan="4" class="mono">No data loaded.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Deployment Failures &amp; Alerts</h2>
+          <table>
+            <thead><tr><th>Deployment</th><th>Region</th><th>Error</th><th>Action</th></tr></thead>
+            <tbody id="dashFailedBody"><tr><td colspan="4" class="mono">No failed deployments.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: SCENE MANAGEMENT -->
+    <section id="page-scenes" class="page">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Create New GLB Scene</h2>
+          <label>Scene Title</label>
+          <input id="newSceneTitle" placeholder="e.g. Modern Gallery Pavilion" />
+          <label>Description</label>
+          <input id="newSceneDesc" placeholder="Optional scene notes" />
+          <label>Visibility</label>
+          <select id="newSceneVis">
+            <option value="unlisted">unlisted (SL visitor handoff enabled)</option>
+            <option value="public">public</option>
+            <option value="private">private</option>
+          </select>
+          <button class="btn" onclick="createScene()">Create Scene</button>
+        </div>
+
+        <div class="card">
+          <h2>Upload Terrain &amp; Water Layer (Scene Pack v2)</h2>
+          <label>Target Scene</label>
+          <select id="twTargetScene"></select>
+          <div class="grid-2">
+            <div>
+              <label>Heightmap PNG (Grayscale)</label>
+              <input id="twHeightmapInput" type="file" accept=".png,image/png" />
+            </div>
+            <div>
+              <label>Optional RGB Splatmap (R=Sand, G=Grass, B=Rock)</label>
+              <input id="twSplatmapInput" type="file" accept=".png,image/png" />
+            </div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label>Size X / Y (m)</label>
+              <input id="twSizeMeters" type="number" value="128" />
+            </div>
+            <div>
+              <label>Max Height (m)</label>
+              <input id="twMaxHeight" type="number" value="28" />
+            </div>
+            <div>
+              <label>Local Water Level (m)</label>
+              <input id="twWaterLevel" type="number" step="0.5" value="0" />
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;align-items:end;">
+            <div>
+              <label>Environment Weather</label>
+              <select id="twWeather">
+                <option value="clear">clear (晴朗)</option>
+                <option value="overcast">overcast (阴天)</option>
+                <option value="light_rain">light_rain (小雨)</option>
+                <option value="heavy_rain">heavy_rain (暴雨)</option>
+                <option value="snow">snow (降雪)</option>
+              </select>
+            </div>
+            <div>
+              <button type="button" class="btn sec" style="width:100%;" onclick="generateSampleIslandHeightmap()">一键生成样例岛屿高度图 (128×128)</button>
+            </div>
+          </div>
+          <div id="twSampleStatus" style="font-size:0.78rem;color:#38bdf8;margin:6px 0;"></div>
+          <button class="btn" onclick="uploadTerrainWaterRevision()">Upload Terrain + Water &amp; Mint Revision</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Optional: Upload Standalone GLB 2.0 Model</h2>
+        <div class="grid-2">
+          <div>
+            <label>Target Scene</label>
+            <select id="glbTargetScene"></select>
+          </div>
+          <div>
+            <label>GLB File (.glb)</label>
+            <input id="glbFileInput" type="file" accept=".glb,model/gltf-binary" />
+          </div>
+        </div>
+        <button class="btn sec" onclick="uploadGlbRevision()">Upload GLB &amp; Mint Revision</button>
+      </div>
+
+      <div class="card">
+        <h2>Scene Catalog</h2>
+        <table>
+          <thead><tr><th>Title &amp; ID</th><th>Status</th><th>Visibility</th><th>Current Rev</th><th>Actions</th></tr></thead>
+          <tbody id="scenesTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PAGE 3: ASSET MANAGEMENT -->
+    <section id="page-assets" class="page">
+      <div class="card">
+        <h2>Scene Asset Inventory &amp; Integrity Audit</h2>
+        <div class="grid-2">
+          <div>
+            <label>Inspect Scene Assets</label>
+            <select id="assetSceneSelect" onchange="loadSceneAssets()"></select>
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <button class="btn sec" onclick="runIntegrityAudit()">Run SHA-256 Storage Integrity Audit</button>
+          </div>
+        </div>
+        <div id="assetSummary" style="margin-top:12px;color:var(--muted);"></div>
+        <table>
+          <thead><tr><th>Logical Path</th><th>SHA-256</th><th>Size</th><th>Revisions</th><th>Status</th></tr></thead>
+          <tbody id="assetsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PAGE 4: PUBLISHING & REVISIONS -->
+    <section id="page-publishing" class="page">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Scene Publication &amp; .inrealm Export</h2>
+          <label>Select Scene</label>
+          <select id="pubSceneSelect" onchange="loadRevisions()"></select>
+          <div style="margin-top:12px;">
+            <button class="btn" onclick="setSceneStatus('published')">Publish Scene</button>
+            <button class="btn sec" onclick="setSceneStatus('draft')">Revert to Draft</button>
+            <button class="btn sec" onclick="exportInrealmPack()">Export .inrealm Pack</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Import .inrealm Scene Pack</h2>
+          <label>Select .inrealm or .zip Archive</label>
+          <input id="importPackFile" type="file" accept=".inrealm,.zip" />
+          <button class="btn" onclick="importInrealmPack()">Import as New Draft Scene</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Immutable Revision History &amp; Rollback</h2>
+        <table>
+          <thead><tr><th>Revision</th><th>Created At</th><th>Models / Env</th><th>Actions</th></tr></thead>
+          <tbody id="revisionsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PAGE 5: GATEWAYS & REGIONS -->
+    <section id="page-gateways" class="page">
+      <!-- P0: Live Viewer Heartbeat & Parcel Hit Telemetry Bar -->
+      <div class="gw-telemetry-bar" id="gwTelemetryBar">
+        <div class="gw-status-pills" id="gwStatusPills">
+          <span class="gw-pill"><span class="gw-dot"></span>Connect &amp; Sync to view live Viewer heartbeat...</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:0.82rem;">
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;">
+            <input type="checkbox" id="gwAutoPollToggle" checked style="width:auto;margin:0;" />
+            <span>3s Auto-Poll</span>
+          </label>
+          <button type="button" class="btn sm sec" onclick="refreshGatewayStatus()">Refresh Status</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Register SL Hybrid Viewer / Region Gateway</h2>
+          <label>Gateway Label</label>
+          <input id="gwLabel" placeholder="e.g. SL-Hybrid-Agent-Sandbox-01" />
+          <button class="btn" onclick="createGateway()">Register Gateway</button>
+          <div id="oneTimeTokenBox" style="margin-top:12px;display:none;padding:10px;background:#0f172a;border:1px solid #3b82f6;border-radius:8px;">
+            <div style="font-size:0.78rem;color:#93c5fd;">One-Time Gateway Token (Copy now; never shown again):</div>
+            <div class="mono" id="oneTimeTokenVal" style="margin-top:4px;word-break:break-all;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Bind Gateway to SL Region &amp; Parcel (InRealm Mode)</h2>
+          <label>Gateway</label>
+          <select id="bindGwSelect"></select>
+          <label>Published Scene</label>
+          <select id="bindSceneSelect"></select>
+          <div class="grid-3">
+            <div>
+              <label>SL Region Name</label>
+              <input id="bindRegionName" placeholder="e.g. Sandbox Goguen" />
+            </div>
+            <div>
+              <label>Region Corner</label>
+              <input id="bindRegionCorner" placeholder="<256, 256, 0>" />
+            </div>
+            <div>
+              <label>Target SL Parcel ID</label>
+              <input id="bindParcelId" placeholder="Parcel UUID (optional)" />
+            </div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label>Anchor X (m)</label>
+              <input id="bindAnchorX" type="number" step="0.1" value="128" />
+            </div>
+            <div>
+              <label>Anchor Y (m)</label>
+              <input id="bindAnchorY" type="number" step="0.1" value="128" />
+            </div>
+            <div>
+              <label>Anchor Z (Sky Altitude m)</label>
+              <input id="bindAnchorZ" type="number" step="0.1" value="0" />
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px;">
+            <div>
+              <label>Floor Radio Stream URL (optional)</label>
+              <input id="bindAudioStreamUrl" type="url" placeholder="https://stream.example.com/radio.mp3" />
+            </div>
+            <div>
+              <label>Layer Radius Z (±m)</label>
+              <input id="bindLayerRadiusZ" type="number" step="1" min="1" value="30" />
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:10px;">
+            <input id="bindHideOutside" type="checkbox" checked style="width:auto;" />
+            Hide objects &amp; avatars outside this SL Parcel in InRealm Mode
+          </label>
+          <div style="margin-top:8px;">
+            <label>Ground Component (Surround / Surface)</label>
+            <select id="bindGroundType">
+              <option value="ocean" selected>Ocean (4-Cascade FFT Sea)</option>
+              <option value="grassland">Grassland (Lush Meadow)</option>
+              <option value="desert">Desert (Golden Sand Dunes)</option>
+              <option value="snow">Snowfield (Arctic Snow)</option>
+              <option value="none">None (No Ground / Skybox Only)</option>
+            </select>
+          </div>
+          <button class="btn" onclick="createBinding()">Create Region &amp; Parcel Binding</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Registered Gateways</h2>
+        <table>
+          <thead><tr><th>Gateway ID</th><th>Label</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+          <tbody id="gatewaysTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Region &amp; Parcel Bindings (Multi-Layer Sky &amp; Isolation Rules)</h2>
+        <table>
+          <thead><tr><th>ID</th><th>Gateway</th><th>Scene</th><th>Region / Parcel</th><th>Anchor (X,Y,Z)</th><th>Parcel Isolation</th><th>State</th><th>Actions</th></tr></thead>
+          <tbody id="bindingsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PAGE 6: DEPLOYMENT MANAGEMENT -->
+    <section id="page-deployments" class="page">
+      <div class="card">
+        <h2>Deploy Published GLB Scene to Second Life Region</h2>
+        <div class="grid-3">
+          <div>
+            <label>Published Scene</label>
+            <select id="depSceneSelect"></select>
+          </div>
+          <div>
+            <label>Target Gateway (Hybrid Viewer Agent)</label>
+            <select id="depGwSelect"></select>
+          </div>
+          <div>
+            <label>Target SL Region (Optional override)</label>
+            <input id="depRegionName" placeholder="Leave blank to use Region Binding" />
+          </div>
+        </div>
+        <button class="btn" onclick="triggerDeployment()">Deploy to Second Life</button>
+      </div>
+
+      <div class="card">
+        <h2>SL Native Deployment Jobs &amp; Live Progress</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Scene &amp; Rev</th>
+              <th>Region</th>
+              <th>Current Stage</th>
+              <th>Upload / Deploy</th>
+              <th>SL Objects</th>
+              <th>Status / Error</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="deploymentsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  
+  <!-- P1: Region Binding Inline/Modal Editor -->
+  <div class="modal-backdrop" id="editBindingModal">
+    <div class="modal-card">
+      <h2 style="margin:0 0 4px 0;">Edit Region &amp; Parcel Binding</h2>
+      <div class="mono" id="editBindingIdLabel" style="font-size:0.78rem;color:#94a3b8;margin-bottom:12px;"></div>
+      <input type="hidden" id="edit_binding_id" />
+      <div class="grid-2">
+        <div>
+          <label>SL Region Name</label>
+          <input id="edit_region_name" placeholder="e.g. Sandbox Goguen" />
+        </div>
+        <div>
+          <label>Region Corner</label>
+          <input id="edit_region_corner" placeholder="<256, 256, 0>" />
+        </div>
+      </div>
+      <label>Target SL Parcel ID (Optional)</label>
+      <input id="edit_parcel_id" placeholder="Parcel UUID (leave blank for all parcels)" />
+      <div class="grid-3">
+        <div>
+          <label>Anchor X (m)</label>
+          <input id="edit_anchor_x" type="number" step="0.1" />
+        </div>
+        <div>
+          <label>Anchor Y (m)</label>
+          <input id="edit_anchor_y" type="number" step="0.1" />
+        </div>
+        <div>
+          <label>Anchor Z (Altitude m)</label>
+          <input id="edit_anchor_z" type="number" step="0.1" />
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px;">
+        <div>
+          <label>Floor Radio Stream URL (optional)</label>
+          <input id="edit_audio_stream_url" type="url" placeholder="https://stream.example.com/radio.mp3" />
+        </div>
+        <div>
+          <label>Layer Radius Z (±m)</label>
+          <input id="edit_layer_radius_z" type="number" step="1" min="1" value="30" />
+        </div>
+      </div>
+      <div style="display:flex;gap:18px;margin:12px 0;">
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+          <input id="edit_hide_outside_parcel" type="checkbox" style="width:auto;margin:0;" />
+          <span>Hide Outside Parcel</span>
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+          <input id="edit_enabled" type="checkbox" style="width:auto;margin:0;" />
+          <span>Enabled</span>
+        </label>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>Ground Component (Surround / Surface)</label>
+        <select id="edit_ground_type">
+          <option value="ocean">Ocean (4-Cascade FFT Sea)</option>
+          <option value="grassland">Grassland (Lush Meadow)</option>
+          <option value="desert">Desert (Golden Sand Dunes)</option>
+          <option value="snow">Snowfield (Arctic Snow)</option>
+          <option value="none">None (No Ground / Skybox Only)</option>
+        </select>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="button" class="btn sec" onclick="closeEditBindingModal()">Cancel</button>
+        <button type="button" class="btn" onclick="submitEditBinding()">Save &amp; Hot-Reload</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const state = {
+      scenes: [],
+      gateways: [],
+      bindings: [],
+      deployments: [],
+      pollTimer: null
+    };
+
+    const apiBaseInput = document.getElementById('apiBase');
+    const apiKeyInput = document.getElementById('apiKey');
+    apiBaseInput.value = (window.INREALM_CONFIG?.apiBaseUrl || 'http://127.0.0.1:8000').replace(/\/$/, '');
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 4200);
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function baseUrl() {
+      return apiBaseInput.value.trim().replace(/\/$/, '');
+    }
+
+    function authHeaders(json = true) {
+      const key = apiKeyInput.value.trim();
+      const h = {};
+      if (key) h['X-API-Key'] = key;
+      if (json) h['Content-Type'] = 'application/json';
+      return h;
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(baseUrl() + path, opts);
+      if (res.status === 204) return null;
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
+      if (!res.ok) {
+        const detail = data?.detail || data?.error?.message || text || `HTTP ${res.status}`;
+        throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+      }
+      return data;
+    }
+
+    // Navigation
+    document.querySelectorAll('#nav button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const page = btn.dataset.page;
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById('page-' + page).classList.add('active');
+        document.getElementById('pageTitle').textContent = btn.textContent.replace(/^\d+\.\s*/, '');
+      });
+    });
+
+    async function refreshAll() {
+      try {
+        const health = await api('/api/health');
+        document.getElementById('connStatus').textContent = `Connected to ${baseUrl()} (${health.service || 'ok'})`;
+        const [scenes, gateways, bindings, deployments] = await Promise.all([
+          api('/api/v1/scenes', { headers: authHeaders(false) }),
+          api('/api/v1/gateways', { headers: authHeaders(false) }),
+          api('/api/v1/bindings', { headers: authHeaders(false) }),
+          api('/api/v1/deployments', { headers: authHeaders(false) }),
+        ]);
+        state.scenes = scenes || [];
+        state.gateways = gateways || [];
+        state.bindings = bindings || [];
+        state.deployments = deployments || [];
+        renderAll();
+        schedulePollIfActive();
+      } catch (e) {
+        document.getElementById('connStatus').textContent = `Connection error: ${e.message}`;
+        toast(e.message);
+      }
+    }
+
+    function schedulePollIfActive() {
+      clearTimeout(state.pollTimer);
+      const hasInFlight = state.deployments.some(d => !['completed', 'failed'].includes(d.status));
+      if (hasInFlight) {
+        state.pollTimer = setTimeout(refreshAll, 3000);
+      }
+    }
+
+    function populateSelect(id, items, labelFn) {
+      const el = document.getElementById(id);
+      const prev = el.value;
+      el.innerHTML = items.map(it => `<option value="${esc(it.id)}">${esc(labelFn(it))}</option>`).join('');
+      if (prev && items.some(it => String(it.id) === String(prev))) el.value = prev;
+    }
+
+    function renderAll() {
+      // KPIs
+      const published = state.scenes.filter(s => s.status === 'published');
+      const drafts = state.scenes.filter(s => s.status !== 'published');
+      const activeBindings = state.bindings.filter(b => b.enabled);
+      document.getElementById('kpiScenes').textContent = state.scenes.length;
+      document.getElementById('kpiPublished').textContent = published.length;
+      document.getElementById('kpiDrafts').textContent = drafts.length;
+      document.getElementById('kpiAssets').textContent = state.scenes.reduce((acc, s) => acc + (s.current_revision > 0 ? 1 : 0), 0);
+      document.getElementById('kpiGateways').textContent = state.gateways.filter(g => !g.revoked).length;
+      document.getElementById('kpiRegions').textContent = activeBindings.length;
+
+      // Dashboard tables
+      document.getElementById('dashPublishedBody').innerHTML = published.length
+        ? published.slice(0, 6).map(s => `<tr><td><strong>${esc(s.title)}</strong><div class="mono">${esc(s.id)}</div></td><td>rev ${s.current_revision}</td><td>${esc(s.visibility)}</td><td class="mono">${esc(s.updated_at.slice(0,19))}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="mono">No published scenes yet.</td></tr>';
+
+      const failedDeps = state.deployments.filter(d => d.status === 'failed');
+      document.getElementById('dashFailedBody').innerHTML = failedDeps.length
+        ? failedDeps.slice(0, 6).map(d => `<tr><td>${esc(d.scene_title)} (r${d.revision_number})</td><td>${esc(d.region_name || 'default')}</td><td class="err">${esc(d.error_message || 'Unknown error')}</td><td><button class="btn sm sec" onclick="retryDeployment('${esc(d.id)}')">Retry</button></td></tr>`).join('')
+        : '<tr><td colspan="4" class="mono">No deployment failures.</td></tr>';
+
+      // Select dropdowns
+      populateSelect('glbTargetScene', state.scenes, s => `${s.title} (${s.id})`);
+      populateSelect('twTargetScene', state.scenes, s => `${s.title} (${s.id})`);
+      populateSelect('assetSceneSelect', state.scenes, s => `${s.title} (rev ${s.current_revision})`);
+      populateSelect('pubSceneSelect', state.scenes, s => `${s.title} [${s.status}]`);
+      populateSelect('bindGwSelect', state.gateways.filter(g => !g.revoked), g => `${g.label || g.id} (${g.id})`);
+      populateSelect('bindSceneSelect', state.scenes, s => `${s.title} [${s.status}]`);
+      populateSelect('depSceneSelect', published, s => `${s.title} (rev ${s.current_revision})`);
+      populateSelect('depGwSelect', state.gateways.filter(g => !g.revoked), g => `${g.label || g.id} (${g.id})`);
+
+      // Scenes table
+      document.getElementById('scenesTableBody').innerHTML = state.scenes.map(s => `
+        <tr>
+          <td><strong>${esc(s.title)}</strong><div class="mono">${esc(s.id)}</div></td>
+          <td><span class="badge ${s.status === 'published' ? 'ok' : 'warn'}">${esc(s.status)}</span></td>
+          <td>${esc(s.visibility)}</td>
+          <td>rev ${s.current_revision}</td>
+          <td>
+            <button class="btn sm sec" onclick="editScene('${esc(s.id)}', '${esc(s.title)}')">Rename</button>
+            <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
+            <button class="btn sm sec" onclick="previewScene('${esc(s.id)}', ${s.current_revision})">Preview</button>
+            <button class="btn sm danger" onclick="deleteScene('${esc(s.id)}')">Delete</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" class="mono">No scenes created yet.</td></tr>';
+
+      // Gateways table
+      document.getElementById('gatewaysTableBody').innerHTML = state.gateways.map(g => `
+        <tr>
+          <td class="mono">${esc(g.id)}</td>
+          <td>${esc(g.label || '-')}</td>
+          <td><span class="badge ${g.revoked ? 'err' : 'ok'}">${g.revoked ? 'revoked' : 'active'}</span></td>
+          <td class="mono">${esc(g.created_at.slice(0,19))}</td>
+          <td>
+            ${g.revoked ? '' : `<button class="btn sm sec" onclick="rotateGateway('${esc(g.id)}')">Rotate Token</button>
+            <button class="btn sm danger" onclick="revokeGateway('${esc(g.id)}')">Revoke</button>`}
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" class="mono">No gateways registered.</td></tr>';
+
+      // Bindings table (P1: sorted by Region + Anchor Z ascending with altitude tier badges & Edit)
+      const sortedBindings = [...state.bindings].sort((a, b) => {
+        const ra = (a.region_name || '').toLowerCase();
+        const rb = (b.region_name || '').toLowerCase();
+        if (ra !== rb) return ra.localeCompare(rb);
+        return (Number(a.anchor_z) || 0) - (Number(b.anchor_z) || 0);
+      });
+      const altBadge = (z) => {
+        const val = Number(z) || 0;
+        if (val <= 50) return '<span class="alt-badge alt-ground">地面层</span>';
+        if (val < 300) return '<span class="alt-badge alt-low">低空层</span>';
+        return '<span class="alt-badge alt-sky">高空浮岛层</span>';
+      };
+      document.getElementById('bindingsTableBody').innerHTML = sortedBindings.map(b => `
+        <tr>
+          <td class="mono">${b.id}</td>
+          <td class="mono">${esc(b.gateway_id)}</td>
+          <td class="mono">${esc(b.scene_id)}</td>
+          <td>${esc(b.region_name || '(any)')}<div class="mono">${esc(b.parcel_id ? 'Parcel: ' + b.parcel_id : 'All parcels')}</div></td>
+          <td class="mono">&lt;${b.anchor_x ?? 0}, ${b.anchor_y ?? 0}, ${b.anchor_z ?? 0}&gt;<div>${altBadge(b.anchor_z)}</div></td>
+          <td><span class="badge ${b.hide_outside_parcel !== false ? 'info' : 'warn'}">${b.hide_outside_parcel !== false ? 'Hide Outside' : 'Show All'}</span></td>
+          <td><span class="badge ${b.enabled ? 'ok' : 'warn'}">${b.enabled ? 'enabled' : 'disabled'}</span></td>
+          <td>
+            <button class="btn sm" onclick="openEditBindingModal(${b.id})">Edit</button>
+            <button class="btn sm sec" onclick="toggleBinding(${b.id}, ${!b.enabled})">${b.enabled ? 'Disable' : 'Enable'}</button>
+            <button class="btn sm danger" onclick="deleteBinding(${b.id})">Delete</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="8" class="mono">No region bindings configured.</td></tr>';
+
+      // Deployments table
+      document.getElementById('deploymentsTableBody').innerHTML = state.deployments.map(d => {
+        const badgeCls = d.status === 'completed' ? 'ok' : (d.status === 'failed' ? 'err' : 'info');
+        return `
+          <tr>
+            <td><strong>${esc(d.scene_title)}</strong><div class="mono">rev ${d.revision_number} · ${esc(d.id)}</div></td>
+            <td>${esc(d.region_name || 'default')}<div class="mono">${esc(d.region_corner || '')}</div></td>
+            <td>${esc(d.stage)}</td>
+            <td style="min-width:140px;">
+              <div style="font-size:0.75rem;">Up: ${d.upload_progress}% · Dep: ${d.deploy_progress}%</div>
+              <div class="progress-bar"><div class="progress-fill" style="width:${d.deploy_progress}%"></div></div>
+            </td>
+            <td class="mono">${d.sl_object_count}</td>
+            <td>
+              <span class="badge ${badgeCls}">${esc(d.status)}</span>
+              ${d.error_message ? `<div style="color:#fca5a5;font-size:0.78rem;margin-top:4px;">${esc(d.error_message)}</div>` : ''}
+            </td>
+            <td>
+              ${d.status === 'failed' ? `<button class="btn sm sec" onclick="retryDeployment('${esc(d.id)}')">Retry</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" class="mono">No deployments triggered yet.</td></tr>';
+
+      if (state.scenes.length) {
+        loadSceneAssets();
+        loadRevisions();
+      }
+    }
+
+    async function createScene() {
+      const title = document.getElementById('newSceneTitle').value.trim();
+      if (!title) return toast('Enter a scene title');
+      await api('/api/v1/scenes', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          title,
+          description: document.getElementById('newSceneDesc').value.trim(),
+          visibility: document.getElementById('newSceneVis').value,
+        }),
+      });
+      document.getElementById('newSceneTitle').value = '';
+      toast('Scene created');
+      await refreshAll();
+    }
+
+    async function uploadTerrainWaterRevision() {
+      const sceneId = document.getElementById('twTargetScene').value;
+      const hmInput = document.getElementById('twHeightmapInput');
+      const smInput = document.getElementById('twSplatmapInput');
+      if (!sceneId || !hmInput.files.length) return toast('Select a target scene and a heightmap PNG');
+      const sz = parseFloat(document.getElementById('twSizeMeters').value) || 128;
+      const maxH = parseFloat(document.getElementById('twMaxHeight').value) || 28;
+      const wLvl = parseFloat(document.getElementById('twWaterLevel').value) || 0;
+      const fd = new FormData();
+      fd.append('heightmap', hmInput.files[0]);
+      if (smInput.files.length) fd.append('splatmap', smInput.files[0]);
+      const weather = (document.getElementById('twWeather')?.value || 'clear');
+      const qs = new URLSearchParams({ size_x: sz, size_y: sz, max_height: maxH, water_level: wLvl, weather });
+      const rev = await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/terrain-water?${qs.toString()}`, {
+        method: 'POST',
+        headers: authHeaders(false),
+        body: fd,
+      });
+      hmInput.value = '';
+      smInput.value = '';
+      toast(`Uploaded Terrain + Water and created Revision ${rev.revision_number}`);
+      await refreshAll();
+    }
+
+    async function uploadGlbRevision() {
+      const sceneId = document.getElementById('glbTargetScene').value;
+      const fileInput = document.getElementById('glbFileInput');
+      if (!sceneId || !fileInput.files.length) return toast('Select a target scene and a .glb file');
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+      const rev = await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/glb`, {
+        method: 'POST',
+        headers: authHeaders(false),
+        body: fd,
+      });
+      fileInput.value = '';
+      toast(`Uploaded GLB and created Revision ${rev.revision_number}`);
+      await refreshAll();
+    }
+
+    async function editScene(sceneId, currentTitle) {
+      const next = prompt('New Scene Title:', currentTitle);
+      if (!next || !next.trim()) return;
+      await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ title: next.trim() }),
+      });
+      toast('Scene updated');
+      await refreshAll();
+    }
+
+    async function duplicateScene(sceneId) {
+      await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/duplicate`, {
+        method: 'POST',
+        headers: authHeaders(false),
+      });
+      toast('Scene duplicated as new draft');
+      await refreshAll();
+    }
+
+    async function deleteScene(sceneId) {
+      if (!confirm(`Delete scene ${sceneId}?`)) return;
+      try {
+        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+          method: 'DELETE',
+          headers: authHeaders(false),
+        });
+        toast('Scene deleted');
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function previewScene(sceneId, revNum) {
+      if (!revNum || revNum < 1) return toast('Upload a GLB first to create a previewable revision');
+      try {
+        // Create a temporary preview ticket via SL presence if a gateway is bound, or open viewer with owner preview mode
+        const binding = state.bindings.find(b => b.scene_id === sceneId && b.enabled);
+        const scene = state.scenes.find(s => s.id === sceneId);
+        if (scene && scene.status === 'published' && binding) {
+          const gwToken = prompt('Optional: enter Gateway Token for SL visitor ticket preview, or leave blank for Owner Revision inspection:');
+          if (gwToken && gwToken.trim()) {
+            const handoff = await api('/api/v1/sl/region-presence', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-InRealm-Gateway': gwToken.trim() },
+              body: JSON.stringify({
+                region_name: binding.region_name || 'Local',
+                region_corner: binding.region_corner || '<0,0,0>',
+                gateway_owner_id: scene.owner_id,
+                avatar_id: 'owner-preview-session'
+              })
+            });
+            if (handoff && handoff.url) {
+              window.open(handoff.url, '_blank');
+              return;
+            }
+          }
+        }
+        const rev = await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/revisions/${revNum}`, {
+          headers: authHeaders(false)
+        });
+        toast(`Revision ${rev.revision_number} verified (${JSON.stringify(rev.manifest.content.models || []).length} bytes manifest). Publish & bind a gateway to open visitor ticket preview.`);
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function loadSceneAssets() {
+      const sceneId = document.getElementById('assetSceneSelect').value;
+      if (!sceneId) return;
+      try {
+        const inv = await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/assets`, { headers: authHeaders(false) });
+        document.getElementById('assetSummary').textContent =
+          `Total assets: ${inv.total_assets} · Referenced: ${inv.referenced_assets} · Unreferenced: ${inv.unreferenced_assets}`;
+        document.getElementById('assetsTableBody').innerHTML = (inv.assets || []).map(a => `
+          <tr>
+            <td class="mono">${esc(a.path)}</td>
+            <td class="mono">${esc(a.sha256.slice(0, 16))}…</td>
+            <td>${(a.size_bytes / 1024).toFixed(1)} KB</td>
+            <td class="mono">${esc((a.referenced_by_revisions || []).join(', ') || '-')}</td>
+            <td><span class="badge ${a.current_revision_referenced ? 'ok' : 'warn'}">${a.current_revision_referenced ? 'active' : 'historical'}</span></td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" class="mono">No assets uploaded for this scene.</td></tr>';
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function runIntegrityAudit() {
+      const sceneId = document.getElementById('assetSceneSelect').value;
+      if (!sceneId) return;
+      try {
+        const rep = await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/assets/integrity-audit`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ offset: 0, limit: 50 }),
+        });
+        toast(`Audit complete: ${rep.verified_count} verified, ${rep.missing_count} missing, ${rep.corrupt_count} corrupt`);
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function setSceneStatus(status) {
+      const sceneId = document.getElementById('pubSceneSelect').value;
+      if (!sceneId) return;
+      await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ status }),
+      });
+      toast(`Scene status set to ${status}`);
+      await refreshAll();
+    }
+
+    async function loadRevisions() {
+      const sceneId = document.getElementById('pubSceneSelect').value;
+      if (!sceneId) return;
+      try {
+        const revs = await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/revisions`, { headers: authHeaders(false) });
+        document.getElementById('revisionsTableBody').innerHTML = (revs || []).map(r => {
+          const models = (r.manifest?.content?.models || []).length;
+          return `
+            <tr>
+              <td><strong>Revision ${r.revision_number}</strong></td>
+              <td class="mono">${esc(r.created_at)}</td>
+              <td>${models} GLB model(s)</td>
+              <td>
+                <button class="btn sm sec" onclick="restoreRevision('${esc(sceneId)}', ${r.revision_number})">Rollback to Rev ${r.revision_number}</button>
+              </td>
+            </tr>
+          `;
+        }).join('') || '<tr><td colspan="4" class="mono">No revisions yet.</td></tr>';
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function restoreRevision(sceneId, revNum) {
+      await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/revisions/${revNum}/restore`, {
+        method: 'POST',
+        headers: authHeaders(false),
+      });
+      toast(`Restored revision ${revNum} as new latest revision`);
+      await refreshAll();
+    }
+
+    async function exportInrealmPack() {
+      const sceneId = document.getElementById('pubSceneSelect').value;
+      if (!sceneId) return;
+      const res = await fetch(`${baseUrl()}/api/v1/scenes/${encodeURIComponent(sceneId)}/pack`, {
+        headers: authHeaders(false),
+      });
+      if (!res.ok) return toast(`Export failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${sceneId}.inrealm`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('Exported .inrealm pack');
+    }
+
+    async function importInrealmPack() {
+      const fi = document.getElementById('importPackFile');
+      if (!fi.files.length) return toast('Choose a .inrealm or .zip file');
+      const fd = new FormData();
+      fd.append('file', fi.files[0]);
+      const out = await api('/api/v1/packs/import', {
+        method: 'POST',
+        headers: authHeaders(false),
+        body: fd,
+      });
+      fi.value = '';
+      toast(`Imported "${out.scene.title}" (${out.imported_assets} assets)`);
+      await refreshAll();
+    }
+
+    async function createGateway() {
+      const gw = await api('/api/v1/gateways', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ label: document.getElementById('gwLabel').value.trim() }),
+      });
+      document.getElementById('gwLabel').value = '';
+      document.getElementById('oneTimeTokenBox').style.display = 'block';
+      document.getElementById('oneTimeTokenVal').textContent = gw.token;
+      toast('Gateway created — copy the one-time token');
+      await refreshAll();
+    }
+
+    async function rotateGateway(gwId) {
+      const gw = await api(`/api/v1/gateways/${encodeURIComponent(gwId)}/rotate`, {
+        method: 'POST',
+        headers: authHeaders(false),
+      });
+      document.getElementById('oneTimeTokenBox').style.display = 'block';
+      document.getElementById('oneTimeTokenVal').textContent = gw.token;
+      toast('Gateway token rotated');
+      await refreshAll();
+    }
+
+    async function revokeGateway(gwId) {
+      if (!confirm(`Revoke gateway ${gwId}?`)) return;
+      await api(`/api/v1/gateways/${encodeURIComponent(gwId)}/revoke`, {
+        method: 'POST',
+        headers: authHeaders(false),
+      });
+      toast('Gateway revoked');
+      await refreshAll();
+    }
+
+    async function createBinding() {
+      await api('/api/v1/bindings', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          gateway_id: document.getElementById('bindGwSelect').value,
+          scene_id: document.getElementById('bindSceneSelect').value,
+          region_name: document.getElementById('bindRegionName').value.trim(),
+          region_corner: document.getElementById('bindRegionCorner').value.trim(),
+          parcel_id: document.getElementById('bindParcelId').value.trim(),
+          anchor_x: parseFloat(document.getElementById('bindAnchorX').value) || 0,
+          anchor_y: parseFloat(document.getElementById('bindAnchorY').value) || 0,
+          anchor_z: parseFloat(document.getElementById('bindAnchorZ').value) || 0,
+          layer_radius_z: parseFloat(document.getElementById('bindLayerRadiusZ').value) || 30,
+          audio_stream_url: document.getElementById('bindAudioStreamUrl').value.trim(),
+          hide_outside_parcel: document.getElementById('bindHideOutside').checked,
+          ground_type: document.getElementById('bindGroundType').value,
+          ocean_enabled: document.getElementById('bindGroundType').value === 'ocean',
+          enabled: true,
+        }),
+      });
+      toast('Region & Parcel binding created');
+      await refreshAll();
+    }
+
+    async function toggleBinding(bindingId, enabled) {
+      await api(`/api/v1/bindings/${bindingId}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ enabled }),
+      });
+      toast(`Binding ${enabled ? 'enabled' : 'disabled'}`);
+      await refreshAll();
+    }
+
+    async function deleteBinding(bindingId) {
+      await api(`/api/v1/bindings/${bindingId}`, {
+        method: 'DELETE',
+        headers: authHeaders(false),
+      });
+      toast('Region binding deleted');
+      await refreshAll();
+    }
+
+    async function triggerDeployment() {
+      const sceneId = document.getElementById('depSceneSelect').value;
+      const gatewayId = document.getElementById('depGwSelect').value;
+      if (!sceneId || !gatewayId) return toast('Select a published Scene and an active Gateway');
+      const dep = await api('/api/v1/deployments', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          scene_id: sceneId,
+          gateway_id: gatewayId,
+          region_name: document.getElementById('depRegionName').value.trim(),
+        }),
+      });
+      toast(`Deployment ${dep.id} queued for SL Hybrid Viewer Agent`);
+      await refreshAll();
+    }
+
+    async function retryDeployment(depId) {
+      await api(`/api/v1/deployments/${encodeURIComponent(depId)}/retry`, {
+        method: 'POST',
+        headers: authHeaders(false),
+      });
+      toast('Deployment re-queued');
+      await refreshAll();
+    }
+  
+    // ==========================================
+    // P0: Live Gateway Heartbeat Status Polling
+    // ==========================================
+    let gwStatusPollTimer = null;
+
+    async function refreshGatewayStatus() {
+      const container = document.getElementById('gwStatusPills');
+      if (!container) return;
+      const key = document.getElementById('apiKey')?.value?.trim();
+      if (!key) {
+        container.innerHTML = '<span class="gw-pill"><span class="gw-dot"></span>Enter Owner API Key to monitor live Viewer heartbeats</span>';
+        return;
+      }
+      try {
+        const data = await api('/api/v1/gateways/status?threshold_seconds=15');
+        const items = data.items || [];
+        if (!items.length) {
+          container.innerHTML = '<span class="gw-pill"><span class="gw-dot"></span>No gateways registered yet</span>';
+          return;
+        }
+        container.innerHTML = items.map(gw => {
+          const dotCls = gw.revoked ? 'offline' : (gw.online ? 'online' : 'offline');
+          const stateText = gw.revoked
+            ? 'Revoked'
+            : (gw.online ? `Online (${gw.seconds_since_seen}s ago)` : (gw.last_seen_at ? `Offline (${gw.seconds_since_seen}s ago)` : 'Never seen'));
+          const regionText = gw.last_region_name
+            ? ` · Region: <strong>${esc(gw.last_region_name)}</strong> · Layers: <strong>${gw.last_layer_count}</strong>`
+            : ' · Waiting for SL Region';
+          return `<span class="gw-pill" title="Gateway: ${esc(gw.gateway_id)} | Binding: ${gw.last_binding_id ?? 'none'}">
+            <span class="gw-dot ${dotCls}"></span>
+            <span><strong>${esc(gw.label || gw.gateway_id)}</strong>: ${stateText}${regionText}</span>
+          </span>`;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<span class="gw-pill"><span class="gw-dot offline"></span>Heartbeat error: ${esc(err.message)}</span>`;
+      }
+    }
+
+    function initGatewayStatusPolling() {
+      const toggle = document.getElementById('gwAutoPollToggle');
+      if (!toggle) return;
+      const syncTimer = () => {
+        if (gwStatusPollTimer) clearInterval(gwStatusPollTimer);
+        gwStatusPollTimer = null;
+        if (toggle.checked) {
+          gwStatusPollTimer = setInterval(refreshGatewayStatus, 3000);
+        }
+      };
+      toggle.addEventListener('change', syncTimer);
+      syncTimer();
+    }
+
+    // ==========================================
+    // P1: Edit Region Binding Modal (PATCH /api/v1/bindings/{id})
+    // ==========================================
+    function openEditBindingModal(bindingId) {
+      const b = (state.bindings || []).find(item => item.id === bindingId);
+      if (!b) return toast('Binding not found');
+      document.getElementById('edit_binding_id').value = b.id;
+      document.getElementById('editBindingIdLabel').textContent = `Binding #${b.id} · Gateway ${b.gateway_id} · Scene ${b.scene_id}`;
+      document.getElementById('edit_region_name').value = b.region_name || '';
+      document.getElementById('edit_region_corner').value = b.region_corner || '';
+      document.getElementById('edit_parcel_id').value = b.parcel_id || '';
+      document.getElementById('edit_anchor_x').value = b.anchor_x ?? 0;
+      document.getElementById('edit_anchor_y').value = b.anchor_y ?? 0;
+      document.getElementById('edit_anchor_z').value = b.anchor_z ?? 0;
+      document.getElementById('edit_layer_radius_z').value = b.layer_radius_z ?? 30;
+      document.getElementById('edit_audio_stream_url').value = b.audio_stream_url || '';
+      document.getElementById('edit_hide_outside_parcel').checked = b.hide_outside_parcel !== false;
+      document.getElementById('edit_ground_type').value = b.ground_type || (b.ocean_enabled === false ? 'none' : 'ocean');
+      document.getElementById('edit_enabled').checked = Boolean(b.enabled);
+      document.getElementById('editBindingModal').classList.add('open');
+    }
+
+    function closeEditBindingModal() {
+      document.getElementById('editBindingModal').classList.remove('open');
+    }
+
+    async function submitEditBinding() {
+      const id = document.getElementById('edit_binding_id').value;
+      const payload = {
+        region_name: document.getElementById('edit_region_name').value.trim(),
+        region_corner: document.getElementById('edit_region_corner').value.trim(),
+        parcel_id: document.getElementById('edit_parcel_id').value.trim(),
+        anchor_x: parseFloat(document.getElementById('edit_anchor_x').value) || 0,
+        anchor_y: parseFloat(document.getElementById('edit_anchor_y').value) || 0,
+        anchor_z: parseFloat(document.getElementById('edit_anchor_z').value) || 0,
+        layer_radius_z: parseFloat(document.getElementById('edit_layer_radius_z').value) || 30,
+        audio_stream_url: document.getElementById('edit_audio_stream_url').value.trim(),
+        hide_outside_parcel: document.getElementById('edit_hide_outside_parcel').checked,
+        ground_type: document.getElementById('edit_ground_type').value,
+        ocean_enabled: document.getElementById('edit_ground_type').value === 'ocean',
+        enabled: document.getElementById('edit_enabled').checked,
+      };
+      await api(`/api/v1/bindings/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify(payload),
+      });
+      closeEditBindingModal();
+      toast(`Updated Binding #${id} (Anchor Z=${payload.anchor_z}m)`);
+      await refreshAll();
+      await refreshGatewayStatus();
+    }
+
+    // ==========================================
+    // P1: One-Click Sample Island Heightmap PNG Generator
+    // ==========================================
+    function generateSampleIslandHeightmap() {
+      const size = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(size, size);
+      const cx = size / 2, cy = size / 2, maxR = size * 0.44;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dist = Math.hypot(x - cx, y - cy);
+          const radial = Math.max(0, 1 - Math.pow(dist / maxR, 2.2));
+          const ridge = 0.08 * Math.sin(x * 0.18) * Math.cos(y * 0.18);
+          const h = Math.min(1, Math.max(0, radial + (radial > 0.1 ? ridge : 0)));
+          const v = Math.round(h * 255);
+          const i = (y * size + x) * 4;
+          imgData.data[i] = v;
+          imgData.data[i + 1] = v;
+          imgData.data[i + 2] = v;
+          imgData.data[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        const file = new File([blob], 'sample-island-heightmap-128.png', { type: 'image/png' });
+        const input = document.getElementById('twHeightmapInput');
+        if (input) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          input.files = dt.files;
+          document.getElementById('twSampleStatus').textContent = '✓ 已生成 sample-island-heightmap-128.png 并填入上传框，点击上方按钮即可上传';
+        }
+      }, 'image/png');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initGatewayStatusPolling();
+    });
+
+  </script>
+</body>
+</html>
