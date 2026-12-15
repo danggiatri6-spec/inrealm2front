@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InRealm SL RentalBox 管理控制台</title>
+  <script src="./config.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+    aside {
+      width: 260px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .brand { font-size: 1.15rem; font-weight: 700; color: var(--accent); }
+    .brand small { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 400; margin-top: 2px; }
+    nav { display: flex; flex-direction: column; gap: 6px; }
+    nav button {
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    nav button:hover, nav button.active {
+      background: var(--card);
+      border-color: var(--border);
+      color: var(--accent);
+    }
+    .auth-box {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    main {
+      flex: 1;
+      padding: 24px 28px;
+      overflow-y: auto;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .topbar h1 { margin: 0; font-size: 1.45rem; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); }
+    .kpi .val { font-size: 1.6rem; font-weight: 700; margin-top: 6px; color: var(--accent); }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px 0; font-size: 1.05rem; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+    }
+    .btn {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.86rem;
+    }
+    .btn.sec { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .btn.danger { background: #7f1d1d; color: #fecaca; }
+    .btn.sm { padding: 5px 10px; font-size: 0.78rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .b-vacant { background: #14532d; color: #86efac; }
+    .b-occupied { background: #1e3a8a; color: #93c5fd; }
+    .b-grace { background: #78350f; color: #fde68a; }
+    .b-maint { background: #334155; color: #cbd5e1; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    .dot.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+    .dot.off { background: var(--danger); }
+    #toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 8px;
+      display: none;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      InRealm RentalBox
+      <small>SL 出租与门禁一体化控制台</small>
+    </div>
+    <nav>
+      <button class="active" data-page="dashboard">1. 概览仪表盘</button>
+      <button data-page="units">2. 房源与 Rental Box</button>
+      <button data-page="leases">3. 租约与到期管理</button>
+      <button data-page="ledger">4. L$ 账单流水</button>
+      <button data-page="simulator">5. SL 盒子联调模拟器</button>
+      <button data-page="groupbot">6. Group Bot 群组机器人</button>
+    </nav>
+    <div class="auth-box">
+      <label>Backend API Base</label>
+      <input id="apiBase" />
+      <label>Admin API Key</label>
+      <input id="adminKey" type="password" />
+      <button class="btn" onclick="refreshAll()">连接并同步</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <h1 id="pageHeading">概览仪表盘</h1>
+      <div style="display:flex;gap:10px;">
+        <button class="btn sec" onclick="triggerSweep()">执行到期巡检 (Sweep)</button>
+        <button class="btn" onclick="refreshAll()">刷新数据</button>
+      </div>
+    </div>
+
+    <!-- 1. Dashboard -->
+    <section id="page-dashboard" class="page active">
+      <div class="kpis">
+        <div class="kpi"><div class="label">总房源数</div><div class="val" id="kTotal">0</div></div>
+        <div class="kpi"><div class="label">已出租 (Occupied)</div><div class="val" id="kOcc">0</div></div>
+        <div class="kpi"><div class="label">空置待租 (Vacant)</div><div class="val" id="kVac">0</div></div>
+        <div class="kpi"><div class="label">宽限期欠费</div><div class="val" id="kGrace">0</div></div>
+        <div class="kpi"><div class="label">在线 Rental Box</div><div class="val" id="kBoxes">0</div></div>
+        <div class="kpi"><div class="label">累计营收 (L$)</div><div class="val" id="kRev">0</div></div>
+      </div>
+      <div class="card">
+        <h2>房源实时状态总览</h2>
+        <table>
+          <thead><tr><th>编号</th><th>名称 / Region</th><th>状态</th><th>Rental Box 心跳</th><th>当前租客</th><th>剩余时间</th></tr></thead>
+          <tbody id="dashTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. Units -->
+    <section id="page-units" class="page">
+      <div class="card">
+        <h2>新建房源 / Skybox / Mainland 地块</h2>
+        <div class="grid-3">
+          <div><label>Unit Code (唯一编码)</label><input id="uCode" placeholder="例如 SKY-101" /></div>
+          <div><label>房源名称</label><input id="uName" placeholder="例如 云端海景浮岛 #101" /></div>
+          <div><label>SL Region 名称</label><input id="uRegion" placeholder="例如 Halosaur" /></div>
+        </div>
+        <div>
+          <label>Skybox Landmark / SLURL（可选，支持 http://maps.secondlife.com/... 或 secondlife://...）</label>
+          <input id="uSlurl" placeholder="例如 http://maps.secondlife.com/secondlife/Halosaur/128/128/500" />
+        </div>
+        <div class="grid-3">
+          <div><label>周租金 (L$)</label><input id="uPrice" type="number" value="250" /></div>
+          <div><label>Prim 配额</label><input id="uPrims" type="number" value="200" /></div>
+          <div><label>逾期宽限期 (小时)</label><input id="uGrace" type="number" value="24" /></div>
+        </div>
+        <div class="grid-3">
+          <div><label>SL Group UUID（留空用默认群）</label><input id="uGroupUuid" placeholder="可选，覆盖默认 Group UUID" /></div>
+          <div><label>正常 Tenant Role UUID（可选）</label><input id="uRoleUuid" placeholder="可选，正常可 Rez 角色 UUID" /></div>
+          <div><label>超 Prim 禁 Rez Role UUID（可选）</label><input id="uNoRezRoleUuid" placeholder="超限后移入的禁止 Rez 角色 UUID" /></div>
+        </div>
+        <div class="grid-3">
+          <div><label>租客最多邀请朋友数</label><input id="uMaxFriends" type="number" value="5" min="0" max="50" /></div>
+          <div><label>Extra Prim 单价 (L$/个/周)</label><input id="uExtraPrimPrice" type="number" step="0.1" value="1.0" min="0" /></div>
+          <div><label>超限自动 Return 宽限 (小时)</label><input id="uReturnGrace" type="number" value="24" min="1" /></div>
+        </div>
+        <button class="btn" onclick="createUnit()">创建房源</button>
+      </div>
+
+      <div class="card">
+        <h2>垂直批量自我复制部署（放入第 1 个 Rental Box &amp; Rezzer 后自动复制升空并自动编号）</h2>
+        <p style="color:var(--muted);font-size:0.84rem;margin-top:0;">
+          在 SL 放好第 1 层（Master）Rental Box 与 Skybox Hub / Rezzer 后，在此填写<strong>总个数</strong>与<strong>层间高度差</strong>：后端会自动批量建档并向第 1 个盒子下发复制指令，盒子自动 Rez 克隆体并通过 <code>llSetRegionPos</code> 瞬移至对应高度、自动改名并切换新编号。
+        </p>
+        <div class="grid-3">
+          <div>
+            <label>第 1 层起始房源 (Master Unit)</label>
+            <select id="repMasterUnit" onchange="onMasterUnitChange()"></select>
+          </div>
+          <div>
+            <label>总个数（含第 1 个，2~50）</label>
+            <input id="repTotalCount" type="number" value="5" min="2" max="50" oninput="updateReplicatePreview()" />
+          </div>
+          <div>
+            <label>层间高度差 (米，支持正/负)</label>
+            <input id="repHeightStep" type="number" step="1" value="100" oninput="updateReplicatePreview()" />
+          </div>
+        </div>
+        <div>
+          <label>第 1 个 Skybox Landmark (SLURL) — 系统将按高度差自动生成全部 Skybox 的对应 Landmark</label>
+          <input id="repMasterSlurl" placeholder="例如 http://maps.secondlife.com/secondlife/Halosaur/128/128/500 或 Halosaur/128/128/500" oninput="updateReplicatePreview()" />
+        </div>
+        <div class="grid-3">
+          <div>
+            <label>编号前缀（留空自动识别，如 SKY-）</label>
+            <input id="repPrefix" placeholder="默认按 Region 从 #1 起算" oninput="updateReplicatePreview()" />
+          </div>
+          <div>
+            <label>起始序号（留空自动识别，如 101）</label>
+            <input id="repStartNum" type="number" placeholder="默认按 Region 从 #1 起算" oninput="updateReplicatePreview()" />
+          </div>
+          <div>
+            <label>InRealm2 起始 Binding ID（可选，0=不自动递增）</label>
+            <input id="repStartBindingId" type="number" value="0" min="0" />
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:6px 0 12px 0;">
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+            <input id="repDeployRentalBox" type="checkbox" checked style="width:auto;margin:0;" />
+            <span>同时复制 Rental Box</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+            <input id="repDeploySkyboxHub" type="checkbox" checked style="width:auto;margin:0;" />
+            <span>同时复制 Skybox Hub / Rezzer</span>
+          </label>
+        </div>
+        <div id="repPreviewBox" class="mono" style="background:#0f172a;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:12px;color:#38bdf8;"></div>
+        <button class="btn" onclick="submitBatchReplicate()">一键建档并下发自我复制指令</button>
+
+        <h3 style="font-size:0.92rem;margin:16px 0 8px 0;color:var(--muted);">批量复制指令下发状态</h3>
+        <table>
+          <thead><tr><th>ID</th><th>起始 Master</th><th>目标类型</th><th>总个数 / 高度差</th><th>生成编号预览</th><th>状态</th></tr></thead>
+          <tbody id="deployCmdsTable"><tr><td colspan="6" class="mono">暂无批量复制指令</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>房源与 Rental Box 列表</h2>
+        <table>
+          <thead><tr><th>Unit Code</th><th>名称 / Region</th><th>定价 &amp; Prims</th><th>状态</th><th>Box 在线状态</th><th>操作</th></tr></thead>
+          <tbody id="unitsTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. Leases -->
+    <section id="page-leases" class="page">
+      <div class="card">
+        <h2>活跃租约管理</h2>
+        <table>
+          <thead><tr><th>Lease ID</th><th>房源</th><th>租客</th><th>合租人</th><th>状态</th><th>到期时间 (UTC)</th><th>操作</th></tr></thead>
+          <tbody id="leasesTable"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>到期 / 退租自动 Return 物品队列日志</h2>
+        <p style="color:var(--muted);font-size:0.84rem;margin-top:0;">
+          租约期满（超过宽限期）或手动退租时，系统立即将主租客与所有受邀朋友写入 Return 队列，由地块上的 <code>inrealm_prim_counter.lsl</code> 立刻执行 <code>llReturnObjectsByOwner</code> 返还全部物品（若某人在同地块仍有其他有效租约则自动跳过）。
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>时间</th>
+              <th>房源</th>
+              <th>目标 Avatar</th>
+              <th>原因</th>
+              <th>状态 / 备注</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="returnsTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. Ledger -->
+    <section id="page-ledger" class="page">
+      <div class="card">
+        <h2>L$ 收支流水账本 (防重放 Tx Ledger)</h2>
+        <table>
+          <thead><tr><th>时间</th><th>Tx ID</th><th>房源</th><th>付款人</th><th>金额 (L$)</th><th>增加周数</th><th>来源 / 备注</th></tr></thead>
+          <tbody id="ledgerTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. Simulator -->
+    <section id="page-simulator" class="page">
+      <div class="card">
+        <h2>SL In-World Rental Box 联调模拟器（无需启动 SL 即可验证签名与入账）</h2>
+        <p style="color:var(--muted);font-size:0.85rem;margin-top:0;">
+          使用与 LSL <code>llSHA256String</code> 完全一致的签名算法，在浏览器直接向 <code>/api/v1/sl/heartbeat</code> 与 <code>/api/v1/sl/payment</code> 发起真实请求。
+        </p>
+        <div class="grid-3">
+          <div><label>Shared Secret (与后端一致)</label><input id="simSecret" /></div>
+          <div><label>目标 Unit Code</label><input id="simUnitCode" placeholder="SKY-101" /></div>
+          <div><label>模拟支付金额 (L$)</label><input id="simAmount" type="number" value="250" /></div>
+        </div>
+        <div class="grid-2">
+          <div><label>模拟租客 UUID</label><input id="simPayerUuid" value="11111111-2222-3333-4444-555555555555" /></div>
+          <div><label>模拟租客名称</label><input id="simPayerName" value="Demo Resident" /></div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn sec" onclick="simHeartbeat()">1. 模拟盒子心跳 (Heartbeat)</button>
+          <button class="btn" onclick="simPayment()">2. 模拟 L$ 支付入账 (Payment)</button>
+        </div>
+        <pre id="simOutput" class="mono" style="margin-top:14px;background:#0f172a;padding:12px;border-radius:8px;border:1px solid var(--border);overflow:auto;"></pre>
+      </div>
+    </section>
+
+    <!-- 6. Group Bot -->
+    <section id="page-groupbot" class="page">
+      <div class="card">
+        <h2>SL Group Bot 群组机器人配置（自动拉群 &amp; 到期一起踢出）</h2>
+        <p style="color:var(--muted);font-size:0.84rem;margin-top:0;">
+          租客付款自动发出 Group 邀请；租客邀请朋友（Co-Tenant）自动发群邀请；租约到期或强制退租时，自动将<strong>主租客与所有受邀朋友一起踢出群</strong>（若某人还在同群租有其他有效房源则自动跳过不误踢）。
+        </p>
+        <div class="grid-3">
+          <div>
+            <label>Bot 提供商 (Provider)</label>
+            <select id="gbProvider">
+              <option value="mock">mock（本地模拟，不发外网）</option>
+              <option value="pikkubot">pikkubot（PikkuBot HTTP API）</option>
+              <option value="smartbots">smartbots（SmartBots HTTP API）</option>
+              <option value="corrade">corrade（Corrade HTTP POST）</option>
+              <option value="webhook">webhook（自定义 JSON Webhook）</option>
+            </select>
+          </div>
+          <div>
+            <label>Bot HTTP Endpoint URL</label>
+            <input id="gbEndpoint" placeholder="例如 https://api.pikkubot.de/... 或自建 Bot URL" />
+          </div>
+          <div>
+            <label>Bot 名称 (Bot Name)</label>
+            <input id="gbBotName" placeholder="例如 InRealm GroupBot" />
+          </div>
+        </div>
+        <div class="grid-3">
+          <div><label>API Key（留空保持不变）</label><input id="gbApiKey" type="password" placeholder="可选 API Key" /></div>
+          <div><label>Bot Secret / Password（留空保持不变）</label><input id="gbSecret" type="password" placeholder="Bot 密钥或密码" /></div>
+          <div style="display:flex;align-items:center;padding-top:16px;">
+            <label style="display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+              <input id="gbEnabled" type="checkbox" checked style="width:auto;margin:0;" />
+              <span>启用 Group Bot 自动邀请与到期踢群</span>
+            </label>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div><label>默认 SL Group UUID</label><input id="gbDefaultGroup" placeholder="例如 12345678-1234-1234-1234-123456789abc" /></div>
+          <div><label>默认正常 Tenant Role UUID</label><input id="gbDefaultRole" placeholder="正常可 Rez 角色 UUID" /></div>
+          <div><label>默认超 Prim 禁 Rez Role UUID</label><input id="gbDefaultNoRezRole" placeholder="超限后移入的禁止 Rez 角色 UUID" /></div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn" onclick="saveGroupBotConfig()">保存 Group Bot 配置</button>
+          <button class="btn sec" onclick="testGroupInvite()">发送测试入群邀请</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Group Bot 邀请 / 踢群任务队列日志</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>时间</th>
+              <th>动作</th>
+              <th>房源</th>
+              <th>目标 Avatar</th>
+              <th>Group UUID</th>
+              <th>状态 / 响应</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="gbTasksTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    const cfg = window.RENTALBOX_CONFIG || {};
+    document.getElementById("apiBase").value = cfg.apiBase || "http://127.0.0.1:8010";
+    document.getElementById("adminKey").value = cfg.defaultAdminKey || "dev-rental-admin-key";
+    document.getElementById("simSecret").value = cfg.defaultSlSecret || "dev-sl-shared-secret";
+
+    document.querySelectorAll("nav button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("page-" + btn.dataset.page).classList.add("active");
+        document.getElementById("pageHeading").textContent = btn.textContent.replace(/^\d+\.\s*/, "");
+      });
+    });
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    function fmtSec(sec) {
+      if (!sec || sec <= 0) return "-";
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      return d > 0 ? `${d}天 ${h}小时` : `${h}小时`;
+    }
+
+    function statusBadge(st) {
+      const map = {
+        vacant: ["b-vacant", "空置待租"],
+        occupied: ["b-occupied", "已出租"],
+        grace_period: ["b-grace", "宽限期"],
+        maintenance: ["b-maint", "维护中"]
+      };
+      const [cls, txt] = map[st] || ["b-maint", st];
+      return `<span class="badge ${cls}">${txt}</span>`;
+    }
+
+    async function api(path, opts = {}) {
+      const base = document.getElementById("apiBase").value.replace(/\/+$/, "");
+      const headers = Object.assign(
+        { "X-API-Key": document.getElementById("adminKey").value.trim() },
+        opts.headers || {}
+      );
+      if (opts.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+      const res = await fetch(base + path, { ...opts, headers });
+      if (res.status === 204) return null;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function refreshAll() {
+      try {
+        const [dash, units, leases, ledger] = await Promise.all([
+          api("/api/v1/dashboard"),
+          api("/api/v1/units"),
+          api("/api/v1/leases?active_only=true"),
+          api("/api/v1/ledger?limit=50")
+        ]);
+        document.getElementById("kTotal").textContent = dash.total_units;
+        document.getElementById("kOcc").textContent = dash.occupied_units;
+        document.getElementById("kVac").textContent = dash.vacant_units;
+        document.getElementById("kGrace").textContent = dash.grace_units;
+        document.getElementById("kBoxes").textContent = dash.online_boxes;
+        document.getElementById("kRev").textContent = dash.total_revenue_linden;
+
+        document.getElementById("dashTable").innerHTML = units.map(u => `
+          <tr>
+            <td class="mono"><strong>${esc(u.unit_code)}</strong></td>
+            <td>${esc(u.name)}<div class="mono" style="color:var(--muted)">${esc(u.region_name || "未绑定 Region")}</div></td>
+            <td>${statusBadge(u.status)}</td>
+            <td><span class="dot ${u.box_online ? "on" : "off"}"></span>${u.box_online ? "在线" : "离线"}</td>
+            <td>${u.active_lease ? esc(u.active_lease.tenant_name) : "-"}</td>
+            <td>${u.active_lease ? fmtSec(u.active_lease.remaining_seconds) : "-"}</td>
+          </tr>
+        `).join("") || '<tr><td colspan="6" class="mono">暂无房源，请在「2. 房源与 Rental Box」创建</td></tr>';
+
+        document.getElementById("unitsTable").innerHTML = units.map(u => `
+          <tr>
+            <td class="mono"><strong>${esc(u.unit_code)}</strong></td>
+            <td>${esc(u.name)}<div class="mono" style="color:var(--muted)">${esc(u.region_name)} ${esc(u.box_position)}</div>${u.slurl ? `<div class="mono" style="margin-top:3px;"><a href="${esc(u.slurl)}" target="_blank" style="color:var(--accent);text-decoration:none;">📍 ${esc(u.slurl)}</a></div>` : ''}</td>
+            <td>L$${u.price_per_week}/周<div class="mono" style="color:${u.prim_over_limit ? '#f87171' : 'var(--muted)'}">Prims: ${u.current_prim_usage ?? 0} / ${u.active_lease ? u.active_lease.effective_prim_allowance : u.prim_allowance} (Extra: L$${u.extra_prim_price_per_week ?? 1}/wk) ${u.prim_over_limit ? '⚠ 超限禁Rez' : ''}</div></td>
+            <td>${statusBadge(u.status)}</td>
+            <td><span class="dot ${u.box_online ? "on" : "off"}"></span>${u.box_online ? "在线" : "离线"}</td>
+            <td>
+              ${u.slurl ? `<button class="btn sm sec" onclick="copyLandmark('${esc(u.slurl)}')">复制 Landmark</button>` : ''}
+              <button class="btn sm sec" onclick="copyNotecard('${esc(u.unit_code)}')">复制 Notecard</button>
+              <button class="btn sm danger" onclick="deleteUnit(${u.id})">删除</button>
+            </td>
+          </tr>
+        `).join("") || '<tr><td colspan="6" class="mono">暂无房源</td></tr>';
+
+        document.getElementById("leasesTable").innerHTML = leases.map(l => `
+          <tr>
+            <td class="mono">#${l.id}</td>
+            <td class="mono">${esc(l.unit_code)}</td>
+            <td>${esc(l.tenant_name)}<div class="mono" style="color:var(--muted)">${esc(l.tenant_uuid)}</div></td>
+            <td>${(l.co_tenants || []).map(c => esc(c.name || c.uuid)).join(", ") || "-"}</td>
+            <td>${statusBadge(l.status === "active" ? "occupied" : l.status)}</td>
+            <td class="mono">${esc(l.expires_at.replace("T"," ").slice(0,19))}</td>
+            <td>
+              <button class="btn sm" onclick="inviteFriend(${l.id})">+邀朋友</button>
+              <button class="btn sm sec" onclick="reinviteLease(${l.id})">重发群邀</button>
+              <button class="btn sm sec" onclick="extendLease(${l.id})">+7天</button>
+              <button class="btn sm danger" onclick="terminateLease(${l.id})">退租·踢群·Return</button>
+            </td>
+          </tr>
+        `).join("") || '<tr><td colspan="7" class="mono">暂无活跃租约</td></tr>';
+
+        document.getElementById("ledgerTable").innerHTML = ledger.map(r => `
+          <tr>
+            <td class="mono">${esc(r.created_at.replace("T"," ").slice(0,19))}</td>
+            <td class="mono">${esc(r.tx_id)}</td>
+            <td class="mono">${esc(r.unit_code)}</td>
+            <td>${esc(r.payer_name)}</td>
+            <td><strong>L$${r.amount_linden}</strong></td>
+            <td>${r.weeks_added}</td>
+            <td>${esc(r.source)} · ${esc(r.note)}</td>
+          </tr>
+        `).join("") || '<tr><td colspan="7" class="mono">暂无流水记录</td></tr>';
+        await loadGroupBot();
+        await loadReturns();
+        populateMasterUnitSelect(units);
+        await loadDeployCommands();
+      } catch (err) {
+        toast("同步失败: " + err.message);
+      }
+    }
+
+    async function createUnit() {
+      try {
+        const body = {
+          unit_code: document.getElementById("uCode").value.trim(),
+          name: document.getElementById("uName").value.trim(),
+          region_name: document.getElementById("uRegion").value.trim(),
+          slurl: document.getElementById("uSlurl").value.trim(),
+          price_per_week: parseInt(document.getElementById("uPrice").value, 10) || 250,
+          prim_allowance: parseInt(document.getElementById("uPrims").value, 10) || 200,
+          grace_hours: parseInt(document.getElementById("uGrace").value, 10) || 24,
+          group_uuid: document.getElementById("uGroupUuid").value.trim(),
+          group_role_uuid: document.getElementById("uRoleUuid").value.trim(),
+          no_rez_role_uuid: document.getElementById("uNoRezRoleUuid").value.trim(),
+          max_co_tenants: parseInt(document.getElementById("uMaxFriends").value, 10) || 5,
+          extra_prim_price_per_week: parseFloat(document.getElementById("uExtraPrimPrice").value) || 1.0,
+          prim_return_grace_hours: parseInt(document.getElementById("uReturnGrace").value, 10) || 24
+        };
+        await api("/api/v1/units", { method: "POST", body: JSON.stringify(body) });
+        toast("房源创建成功: " + body.unit_code);
+        document.getElementById("simUnitCode").value = body.unit_code;
+        await refreshAll();
+      } catch (err) { toast(err.message); }
+    }
+
+    async function deleteUnit(id) {
+      if (!confirm("确认删除该房源及其租约记录？")) return;
+      await api(`/api/v1/units/${id}`, { method: "DELETE" });
+      toast("已删除房源");
+      await refreshAll();
+    }
+
+    async function extendLease(id) {
+      await api(`/api/v1/leases/${id}/extend`, { method: "POST", body: JSON.stringify({ days: 7, note: "Admin +7d" }) });
+      toast("已手动延长 7 天");
+      await refreshAll();
+    }
+
+    async function terminateLease(id) {
+      if (!confirm("确认强制终止此租约并释放房源？")) return;
+      await api(`/api/v1/leases/${id}/terminate`, { method: "POST" });
+      toast("已终止租约");
+      await refreshAll();
+    }
+
+    async function triggerSweep() {
+      const res = await api("/api/v1/leases/sweep", { method: "POST" });
+      toast(`巡检完成: 转宽限期 ${res.moved_to_grace}，释放到期 ${res.expired_and_released}`);
+      await refreshAll();
+    }
+
+    function copyNotecard(unitCode) {
+      const base = document.getElementById("apiBase").value.replace(/\/+$/, "");
+      const secret = document.getElementById("simSecret").value.trim();
+      const text = `API_BASE=${base}
+UNIT_CODE=${unitCode}
+SHARED_SECRET=${secret}
+HEARTBEAT_INTERVAL=60`;
+      navigator.clipboard?.writeText(text);
+      toast("已复制 Notecard 配置到剪贴板");
+    }
+
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function simHeartbeat() {
+      try {
+        const secret = document.getElementById("simSecret").value.trim();
+        const unit_code = document.getElementById("simUnitCode").value.trim();
+        const ts = Math.floor(Date.now() / 1000);
+        const object_key = "sim-box-uuid-001";
+        const signature = await sha256Hex(`${secret}:${ts}:${unit_code}:${object_key}`);
+        const res = await api("/api/v1/sl/heartbeat", {
+          method: "POST",
+          body: JSON.stringify({ unit_code, object_key, region_name: "SimRegion", position: "<128,128,500>", timestamp: ts, signature })
+        });
+        document.getElementById("simOutput").textContent = JSON.stringify(res, null, 2);
+        await refreshAll();
+      } catch (err) { document.getElementById("simOutput").textContent = "ERROR: " + err.message; }
+    }
+
+    async function simPayment() {
+      try {
+        const secret = document.getElementById("simSecret").value.trim();
+        const unit_code = document.getElementById("simUnitCode").value.trim();
+        const payer_uuid = document.getElementById("simPayerUuid").value.trim();
+        const payer_name = document.getElementById("simPayerName").value.trim();
+        const amount_linden = parseInt(document.getElementById("simAmount").value, 10);
+        const ts = Math.floor(Date.now() / 1000);
+        const tx_id = "simtx_" + ts + "_" + Math.floor(Math.random() * 10000);
+        const signature = await sha256Hex(`${secret}:${ts}:${unit_code}:${tx_id}:${payer_uuid}:${amount_linden}`);
+        const res = await api("/api/v1/sl/payment", {
+          method: "POST",
+          body: JSON.stringify({ tx_id, unit_code, payer_uuid, payer_name, amount_linden, timestamp: ts, signature })
+        });
+        document.getElementById("simOutput").textContent = JSON.stringify(res, null, 2);
+        await refreshAll();
+      } catch (err) { document.getElementById("simOutput").textContent = "ERROR: " + err.message; }
+    }
+
+
+    async function loadGroupBot() {
+      try {
+        const [cfg, tasks] = await Promise.all([
+          api("/api/v1/group-bot/config"),
+          api("/api/v1/group-bot/tasks?limit=80")
+        ]);
+        document.getElementById("gbProvider").value = cfg.provider || "mock";
+        document.getElementById("gbEndpoint").value = cfg.endpoint_url || "";
+        document.getElementById("gbBotName").value = cfg.bot_name || "";
+        document.getElementById("gbEnabled").checked = Boolean(cfg.enabled);
+        document.getElementById("gbDefaultGroup").value = cfg.default_group_uuid || "";
+        document.getElementById("gbDefaultRole").value = cfg.default_role_uuid || "";
+        document.getElementById("gbDefaultNoRezRole").value = cfg.default_no_rez_role_uuid || "";
+
+        document.getElementById("gbTasksTable").innerHTML = tasks.map(t => {
+          const actMap = {
+            invite: '<span class="badge b-vacant">INVITE 邀请</span>',
+            eject: '<span class="badge b-grace">EJECT 踢群</span>',
+            restrict_role: '<span class="badge b-grace">NO-REZ 限权</span>',
+            restore_role: '<span class="badge b-occupied">RESTORE 恢复</span>'
+          };
+          const actBadge = actMap[t.action] || `<span class="badge b-maint">${esc(t.action)}</span>`;
+          const stCls = t.status === "sent" ? "b-occupied" : (t.status === "failed" ? "b-grace" : "b-maint");
+          return `
+            <tr>
+              <td class="mono">#${t.id}</td>
+              <td class="mono">${esc((t.created_at || "").replace("T"," ").slice(0,19))}</td>
+              <td>${actBadge}</td>
+              <td class="mono">${esc(t.unit_code)}</td>
+              <td>${esc(t.avatar_name)}<div class="mono" style="color:var(--muted)">${esc(t.avatar_uuid)}</div></td>
+              <td class="mono">${esc(t.group_uuid || "-")}</td>
+              <td>
+                <span class="badge ${stCls}">${esc(t.status)}</span>
+                <div class="mono" style="color:var(--muted);margin-top:3px;max-width:260px;word-break:break-all;">${esc(t.response_text)}</div>
+              </td>
+              <td>
+                ${t.status === "failed" ? `<button class="btn sm" onclick="retryGroupTask(${t.id})">重试</button>` : "-"}
+              </td>
+            </tr>
+          `;
+        }).join("") || '<tr><td colspan="8" class="mono">暂无 Group Bot 任务记录</td></tr>';
+      } catch (_) {}
+    }
+
+    async function saveGroupBotConfig() {
+      try {
+        const body = {
+          enabled: document.getElementById("gbEnabled").checked,
+          provider: document.getElementById("gbProvider").value,
+          endpoint_url: document.getElementById("gbEndpoint").value.trim(),
+          bot_name: document.getElementById("gbBotName").value.trim(),
+          api_key: document.getElementById("gbApiKey").value.trim() || null,
+          bot_secret: document.getElementById("gbSecret").value.trim() || null,
+          default_group_uuid: document.getElementById("gbDefaultGroup").value.trim(),
+          default_role_uuid: document.getElementById("gbDefaultRole").value.trim(),
+          default_no_rez_role_uuid: document.getElementById("gbDefaultNoRezRole").value.trim()
+        };
+        await api("/api/v1/group-bot/config", { method: "PUT", body: JSON.stringify(body) });
+        document.getElementById("gbApiKey").value = "";
+        document.getElementById("gbSecret").value = "";
+        toast("Group Bot 配置已保存");
+        await loadGroupBot();
+      } catch (err) { toast(err.message); }
+    }
+
+    async function testGroupInvite() {
+      const uid = prompt("请输入测试接收邀请的 Avatar UUID:");
+      if (!uid || !uid.trim()) return;
+      try {
+        const res = await api("/api/v1/group-bot/test-invite", {
+          method: "POST",
+          body: JSON.stringify({ avatar_uuid: uid.trim(), avatar_name: uid.trim() })
+        });
+        toast(`测试邀请状态: ${res.status} (${res.response_text})`);
+        await loadGroupBot();
+      } catch (err) { toast(err.message); }
+    }
+
+    async function retryGroupTask(taskId) {
+      const res = await api(`/api/v1/group-bot/tasks/${taskId}/retry`, { method: "POST" });
+      toast(`重试结果: ${res.status}`);
+      await loadGroupBot();
+    }
+
+    async function inviteFriend(leaseId) {
+      const uid = prompt("输入要邀请进群的朋友 Avatar UUID:");
+      if (!uid || !uid.trim()) return;
+      const name = prompt("输入朋友名称（可选）:") || uid.trim();
+      try {
+        await api(`/api/v1/leases/${leaseId}/co-tenants`, {
+          method: "POST",
+          body: JSON.stringify({ avatar_uuid: uid.trim(), avatar_name: name.trim() })
+        });
+        toast("已添加朋友并触发 Group Bot 群组邀请");
+        await refreshAll();
+      } catch (err) { toast(err.message); }
+    }
+
+    async function reinviteLease(leaseId) {
+      const res = await api(`/api/v1/leases/${leaseId}/reinvite`, { method: "POST" });
+      toast(`已向租客及全部合租朋友重发 ${res.invited_count} 份群组邀请`);
+      await loadGroupBot();
+    }
+
+
+    async function loadReturns() {
+      try {
+        const rows = await api("/api/v1/returns?limit=80");
+        const reasonMap = {
+          lease_expired: "租约期满",
+          lease_terminated: "强制退租",
+          prim_over_limit: "超Prim返还"
+        };
+        document.getElementById("returnsTable").innerHTML = rows.map(r => {
+          const stCls = r.status === "dispatched" ? "b-occupied" : (r.status === "pending" ? "b-grace" : "b-maint");
+          return `
+            <tr>
+              <td class="mono">#${r.id}</td>
+              <td class="mono">${esc((r.created_at || "").replace("T"," ").slice(0,19))}</td>
+              <td class="mono">${esc(r.unit_code)}</td>
+              <td>${esc(r.target_name)}<div class="mono" style="color:var(--muted)">${esc(r.target_uuid)}</div></td>
+              <td>${esc(reasonMap[r.reason] || r.reason)}</td>
+              <td><span class="badge ${stCls}">${esc(r.status)}</span><div class="mono" style="color:var(--muted);margin-top:3px;">${esc(r.note)}</div></td>
+              <td><button class="btn sm sec" onclick="requeueReturn(${r.id})">重发 Return</button></td>
+            </tr>
+          `;
+        }).join("") || '<tr><td colspan="7" class="mono">暂无自动 Return 记录</td></tr>';
+      } catch (_) {}
+    }
+
+    async function requeueReturn(taskId) {
+      await api(`/api/v1/returns/${taskId}/requeue`, { method: "POST" });
+      toast("已重新加入 Return 队列，地块 Prim Counter 将在下一次扫描立即执行");
+      await loadReturns();
+    }
+
+
+    let cachedUnitsForRep = [];
+
+    function copyLandmark(slurl) {
+      navigator.clipboard?.writeText(slurl);
+      toast("已复制 Skybox Landmark: " + slurl);
+    }
+
+    function parseLandmarkJS(raw, fallbackRegion) {
+      const text = (raw || "").trim();
+      if (!text) return null;
+      let m = text.match(/^(?:https?:\/\/maps\.secondlife\.com\/secondlife\/|secondlife:\/\/\/app\/teleport\/|secondlife:\/\/)([^\/]+)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/?$/i);
+      if (m) return { region: decodeURIComponent(m[1]).trim(), x: parseFloat(m[2]), y: parseFloat(m[3]), z: parseFloat(m[4]) };
+      m = text.match(/^([^\/]+)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);
+      if (m) return { region: decodeURIComponent(m[1]).trim(), x: parseFloat(m[2]), y: parseFloat(m[3]), z: parseFloat(m[4]) };
+      m = text.match(/^(.+?)\s*[\(<]\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*[\)>]$/);
+      if (m) return { region: m[1].trim(), x: parseFloat(m[2]), y: parseFloat(m[3]), z: parseFloat(m[4]) };
+      m = text.match(/^<?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*>?$/);
+      if (m && fallbackRegion) return { region: fallbackRegion.trim(), x: parseFloat(m[1]), y: parseFloat(m[2]), z: parseFloat(m[3]) };
+      return null;
+    }
+
+    function buildSlurlJS(region, x, y, z) {
+      const fmt = v => Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(1);
+      const cz = Math.max(1, Math.min(4090, Math.round(z * 10) / 10));
+      return `http://maps.secondlife.com/secondlife/${encodeURIComponent(region)}/${fmt(x)}/${fmt(y)}/${fmt(cz)}`;
+    }
+
+    function onMasterUnitChange() {
+      const masterCode = document.getElementById("repMasterUnit")?.value || "";
+      const u = cachedUnitsForRep.find(x => x.unit_code === masterCode);
+      const slurlInput = document.getElementById("repMasterSlurl");
+      if (slurlInput && u && u.slurl) {
+        slurlInput.value = u.slurl;
+      }
+      updateReplicatePreview();
+    }
+
+    function populateMasterUnitSelect(units) {
+      cachedUnitsForRep = units || [];
+      const sel = document.getElementById("repMasterUnit");
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = cachedUnitsForRep.map(u =>
+        `<option value="${esc(u.unit_code)}">${esc(u.unit_code)} — ${esc(u.name)}</option>`
+      ).join("") || '<option value="">请先在上方创建第 1 个房源</option>';
+      if (prev && cachedUnitsForRep.some(u => u.unit_code === prev)) sel.value = prev;
+      const slurlInput = document.getElementById("repMasterSlurl");
+      if (slurlInput && !slurlInput.value.trim()) {
+        const u = cachedUnitsForRep.find(x => x.unit_code === sel.value);
+        if (u && u.slurl) slurlInput.value = u.slurl;
+      }
+      updateReplicatePreview();
+    }
+
+    function updateReplicatePreview() {
+      const box = document.getElementById("repPreviewBox");
+      const masterCode = document.getElementById("repMasterUnit")?.value || "";
+      if (!box) return;
+      if (!masterCode) {
+        box.textContent = "请先创建并选择第 1 层 Master 房源。";
+        return;
+      }
+      const u = cachedUnitsForRep.find(x => x.unit_code === masterCode);
+      const total = Math.max(2, Math.min(50, parseInt(document.getElementById("repTotalCount").value, 10) || 2));
+      const step = parseFloat(document.getElementById("repHeightStep").value) || 0;
+      const rawLm = document.getElementById("repMasterSlurl")?.value || (u?.slurl || "");
+      const lm = parseLandmarkJS(rawLm, u?.region_name || "");
+
+      const regionLabel = (u?.region_name || "").trim() || (lm ? lm.region : "") || masterCode;
+      const safeRegion = regionLabel.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+      const customPrefix = document.getElementById("repPrefix").value;
+      const customStartRaw = document.getElementById("repStartNum").value.trim();
+      const prefix = customPrefix !== "" ? customPrefix : (safeRegion ? `${safeRegion}-` : `${masterCode}-`);
+      const startNum = customStartRaw !== "" ? parseInt(customStartRaw, 10) : 1;
+
+      const lines = [];
+      const masterLabel = `${regionLabel} #${startNum}`;
+      const masterLmStr = lm ? ` → ${buildSlurlJS(lm.region, lm.x, lm.y, lm.z)}` : "";
+      lines.push(`最低第 1 层: ${masterLabel} [编号 ${masterCode}] (+0m)${masterLmStr}`);
+      for (let i = 1; i < total; i++) {
+        const seq = startNum + i;
+        const code = `${prefix}${seq}`;
+        const label = `${regionLabel} #${seq}`;
+        const dz = i * step;
+        const sign = dz >= 0 ? "+" : "";
+        const lmStr = lm ? ` → ${buildSlurlJS(lm.region, lm.x, lm.y, lm.z + dz)}` : "";
+        lines.push(`第 ${i + 1} 层: ${label} [编号 ${code}] (${sign}${dz}m)${lmStr}`);
+      }
+      if (rawLm.trim() && !lm) {
+        lines.push("⚠ Landmark 格式暂无法解析，请使用如 http://maps.secondlife.com/secondlife/Halosaur/128/128/500");
+      }
+      box.innerHTML = lines.map(l => `<div>${esc(l)}</div>`).join("");
+    }
+
+    async function submitBatchReplicate() {
+      const masterCode = document.getElementById("repMasterUnit").value;
+      if (!masterCode) return toast("请先选择第 1 层 Master 房源");
+      const totalCount = parseInt(document.getElementById("repTotalCount").value, 10) || 2;
+      const heightStep = parseFloat(document.getElementById("repHeightStep").value) || 100;
+      const customPrefix = document.getElementById("repPrefix").value;
+      const customStartRaw = document.getElementById("repStartNum").value.trim();
+      const startBindingId = parseInt(document.getElementById("repStartBindingId").value, 10) || 0;
+      const masterSlurl = (document.getElementById("repMasterSlurl")?.value || "").trim();
+
+      const body = {
+        master_unit_code: masterCode,
+        master_slurl: masterSlurl,
+        total_count: totalCount,
+        height_step: heightStep,
+        code_prefix: customPrefix,
+        start_number: customStartRaw !== "" ? parseInt(customStartRaw, 10) : null,
+        start_binding_id: startBindingId,
+        deploy_rental_box: document.getElementById("repDeployRentalBox").checked,
+        deploy_skybox_hub: document.getElementById("repDeploySkyboxHub").checked
+      };
+      try {
+        const res = await api("/api/v1/units/batch-replicate", {
+          method: "POST",
+          body: JSON.stringify(body)
+        });
+        toast(`已建档 ${res.created_units.length} 套房源并下发自我复制指令！第 1 个盒子将在下次轮询自动复制升空。`);
+        await refreshAll();
+      } catch (err) {
+        toast("批量复制失败: " + err.message);
+      }
+    }
+
+    async function loadDeployCommands() {
+      try {
+        const rows = await api("/api/v1/deploy-commands?limit=30");
+        document.getElementById("deployCmdsTable").innerHTML = rows.map(r => {
+          const stCls = r.status === "dispatched" ? "b-occupied" : "b-grace";
+          const preview = (r.clones || []).slice(0, 4).map(c => `${c.unit_code}(+${c.z_offset}m)`).join(", ")
+            + ((r.clones || []).length > 4 ? ` ...共${r.clones.length}层` : "");
+          return `
+            <tr>
+              <td class="mono">#${r.id}</td>
+              <td class="mono"><strong>${esc(r.master_unit_code)}</strong></td>
+              <td class="mono">${esc(r.target_type)}</td>
+              <td class="mono">共 ${r.total_count} 个 · ΔZ=${r.height_step}m</td>
+              <td class="mono">${esc(preview)}</td>
+              <td><span class="badge ${stCls}">${r.status === "dispatched" ? "已下发至SL盒子" : "等待SL盒子拉取"}</span></td>
+            </tr>
+          `;
+        }).join("") || '<tr><td colspan="6" class="mono">暂无批量复制指令</td></tr>';
+      } catch (_) {}
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

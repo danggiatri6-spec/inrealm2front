@@ -425,30 +425,10 @@
               <input id="bindAnchorZ" type="number" step="0.1" value="0" />
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px;">
-            <div>
-              <label>Floor Radio Stream URL (optional)</label>
-              <input id="bindAudioStreamUrl" type="url" placeholder="https://stream.example.com/radio.mp3" />
-            </div>
-            <div>
-              <label>Layer Radius Z (±m)</label>
-              <input id="bindLayerRadiusZ" type="number" step="1" min="1" value="30" />
-            </div>
-          </div>
           <label style="display:flex;align-items:center;gap:8px;margin-top:10px;">
             <input id="bindHideOutside" type="checkbox" checked style="width:auto;" />
             Hide objects &amp; avatars outside this SL Parcel in InRealm Mode
           </label>
-          <div style="margin-top:8px;">
-            <label>Ground Component (Surround / Surface)</label>
-            <select id="bindGroundType">
-              <option value="ocean" selected>Ocean (4-Cascade FFT Sea)</option>
-              <option value="grassland">Grassland (Lush Meadow)</option>
-              <option value="desert">Desert (Golden Sand Dunes)</option>
-              <option value="snow">Snowfield (Arctic Snow)</option>
-              <option value="none">None (No Ground / Skybox Only)</option>
-            </select>
-          </div>
           <button class="btn" onclick="createBinding()">Create Region &amp; Parcel Binding</button>
         </div>
       </div>
@@ -466,6 +446,51 @@
         <table>
           <thead><tr><th>ID</th><th>Gateway</th><th>Scene</th><th>Region / Parcel</th><th>Anchor (X,Y,Z)</th><th>Parcel Isolation</th><th>State</th><th>Actions</th></tr></thead>
           <tbody id="bindingsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Rezz Box &harr; InRealm Scene 配套映射（双向联动）</h2>
+        <p style="font-size:0.84rem;color:var(--muted);margin-top:0;">
+          将 SL Rezz Box 内的物理场景物体名与 InRealm2 云端场景绑定配套。在网页端点击 <strong>Activate</strong> 会同步通知 SL Rezz Box 切换对应物体；在 SL 内点击 Rezz Box 切换场景也会自动切换云端配套场景。
+        </p>
+        <div class="grid-3">
+          <div>
+            <label>目标 Region Binding (Skybox 槽位)</label>
+            <select id="rpBindingSelect"></select>
+          </div>
+          <div>
+            <label>Rezz Box 内 SL 场景物体名</label>
+            <input id="rpRezzerSceneName" placeholder="例如 SL_Island_Base" />
+          </div>
+          <div>
+            <label>配套的 InRealm2 云端场景</label>
+            <select id="rpInrealmSceneSelect"></select>
+          </div>
+        </div>
+        <div class="grid-2" style="align-items:end;">
+          <div>
+            <label>备注名称（可选）</label>
+            <input id="rpLabel" placeholder="例如 白天海岛 / 梵高星空套房" />
+          </div>
+          <div>
+            <button class="btn" onclick="saveRezzerPreset()">保存配套映射</button>
+          </div>
+        </div>
+        <table style="margin-top:12px;">
+          <thead>
+            <tr>
+              <th>Binding / Region</th>
+              <th>Rezz Box 场景物体名</th>
+              <th>配套 InRealm2 云端场景</th>
+              <th>备注</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="rezzerPresetsTableBody">
+            <tr><td colspan="6" class="mono">暂无配套映射，请在上方添加。</td></tr>
+          </tbody>
         </table>
       </div>
     </section>
@@ -544,16 +569,6 @@
           <input id="edit_anchor_z" type="number" step="0.1" />
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px;">
-        <div>
-          <label>Floor Radio Stream URL (optional)</label>
-          <input id="edit_audio_stream_url" type="url" placeholder="https://stream.example.com/radio.mp3" />
-        </div>
-        <div>
-          <label>Layer Radius Z (±m)</label>
-          <input id="edit_layer_radius_z" type="number" step="1" min="1" value="30" />
-        </div>
-      </div>
       <div style="display:flex;gap:18px;margin:12px 0;">
         <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
           <input id="edit_hide_outside_parcel" type="checkbox" style="width:auto;margin:0;" />
@@ -563,16 +578,6 @@
           <input id="edit_enabled" type="checkbox" style="width:auto;margin:0;" />
           <span>Enabled</span>
         </label>
-      </div>
-      <div style="margin-bottom:10px;">
-        <label>Ground Component (Surround / Surface)</label>
-        <select id="edit_ground_type">
-          <option value="ocean">Ocean (4-Cascade FFT Sea)</option>
-          <option value="grassland">Grassland (Lush Meadow)</option>
-          <option value="desert">Desert (Golden Sand Dunes)</option>
-          <option value="snow">Snowfield (Arctic Snow)</option>
-          <option value="none">None (No Ground / Skybox Only)</option>
-        </select>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
         <button type="button" class="btn sec" onclick="closeEditBindingModal()">Cancel</button>
@@ -659,7 +664,13 @@
         state.gateways = gateways || [];
         state.bindings = bindings || [];
         state.deployments = deployments || [];
+        try {
+          state.rezzerPresets = await api('/api/v1/rezzer-presets', { headers: authHeaders(false) }) || [];
+        } catch (_) {
+          state.rezzerPresets = [];
+        }
         renderAll();
+        renderRezzerPresets();
         schedulePollIfActive();
       } catch (e) {
         document.getElementById('connStatus').textContent = `Connection error: ${e.message}`;
@@ -1089,11 +1100,7 @@
           anchor_x: parseFloat(document.getElementById('bindAnchorX').value) || 0,
           anchor_y: parseFloat(document.getElementById('bindAnchorY').value) || 0,
           anchor_z: parseFloat(document.getElementById('bindAnchorZ').value) || 0,
-          layer_radius_z: parseFloat(document.getElementById('bindLayerRadiusZ').value) || 30,
-          audio_stream_url: document.getElementById('bindAudioStreamUrl').value.trim(),
           hide_outside_parcel: document.getElementById('bindHideOutside').checked,
-          ground_type: document.getElementById('bindGroundType').value,
-          ocean_enabled: document.getElementById('bindGroundType').value === 'ocean',
           enabled: true,
         }),
       });
@@ -1212,10 +1219,7 @@
       document.getElementById('edit_anchor_x').value = b.anchor_x ?? 0;
       document.getElementById('edit_anchor_y').value = b.anchor_y ?? 0;
       document.getElementById('edit_anchor_z').value = b.anchor_z ?? 0;
-      document.getElementById('edit_layer_radius_z').value = b.layer_radius_z ?? 30;
-      document.getElementById('edit_audio_stream_url').value = b.audio_stream_url || '';
       document.getElementById('edit_hide_outside_parcel').checked = b.hide_outside_parcel !== false;
-      document.getElementById('edit_ground_type').value = b.ground_type || (b.ocean_enabled === false ? 'none' : 'ocean');
       document.getElementById('edit_enabled').checked = Boolean(b.enabled);
       document.getElementById('editBindingModal').classList.add('open');
     }
@@ -1233,11 +1237,7 @@
         anchor_x: parseFloat(document.getElementById('edit_anchor_x').value) || 0,
         anchor_y: parseFloat(document.getElementById('edit_anchor_y').value) || 0,
         anchor_z: parseFloat(document.getElementById('edit_anchor_z').value) || 0,
-        layer_radius_z: parseFloat(document.getElementById('edit_layer_radius_z').value) || 30,
-        audio_stream_url: document.getElementById('edit_audio_stream_url').value.trim(),
         hide_outside_parcel: document.getElementById('edit_hide_outside_parcel').checked,
-        ground_type: document.getElementById('edit_ground_type').value,
-        ocean_enabled: document.getElementById('edit_ground_type').value === 'ocean',
         enabled: document.getElementById('edit_enabled').checked,
       };
       await api(`/api/v1/bindings/${encodeURIComponent(id)}`, {
@@ -1293,6 +1293,87 @@
     document.addEventListener('DOMContentLoaded', () => {
       initGatewayStatusPolling();
     });
+
+  
+    // ==========================================
+    // Rezz Box <-> InRealm2 Scene Preset Mapping
+    // ==========================================
+    function renderRezzerPresets() {
+      const bSel = document.getElementById('rpBindingSelect');
+      const sSel = document.getElementById('rpInrealmSceneSelect');
+      const tbody = document.getElementById('rezzerPresetsTableBody');
+      if (!bSel || !sSel || !tbody) return;
+
+      const prevB = bSel.value;
+      const prevS = sSel.value;
+      bSel.innerHTML = (state.bindings || []).map(b =>
+        `<option value="${b.id}">#${b.id} · ${esc(b.region_name || '(any)')} (Z=${b.anchor_z ?? 0}m)</option>`
+      ).join('') || '<option value="">请先创建 Region Binding</option>';
+      if (prevB) bSel.value = prevB;
+
+      sSel.innerHTML = (state.scenes || []).map(s =>
+        `<option value="${esc(s.id)}">${esc(s.title)} (${esc(s.id)})</option>`
+      ).join('') || '<option value="">请先创建 Scene</option>';
+      if (prevS) sSel.value = prevS;
+
+      const presets = state.rezzerPresets || [];
+      tbody.innerHTML = presets.map(p => `
+        <tr>
+          <td class="mono">#${p.binding_id} · ${esc(p.region_name || '(any)')}</td>
+          <td class="mono"><strong>${esc(p.rezzer_scene_name)}</strong></td>
+          <td>${esc(p.inrealm_scene_title)}<div class="mono" style="color:var(--muted);">${esc(p.inrealm_scene_id)}</div></td>
+          <td>${esc(p.label || '-')}</td>
+          <td>${p.is_active ? '<span class="badge ok">当前激活</span>' : '<span class="badge">待命</span>'}</td>
+          <td>
+            <button class="btn sm" onclick="activateRezzerPreset(${p.id})">Activate 切换</button>
+            <button class="btn sm danger" onclick="deleteRezzerPreset(${p.id})">删除</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" class="mono">暂无配套映射，请在上方选择 Binding 与场景添加。</td></tr>';
+    }
+
+    async function saveRezzerPreset() {
+      const bindingId = parseInt(document.getElementById('rpBindingSelect').value, 10);
+      const rezzerSceneName = document.getElementById('rpRezzerSceneName').value.trim();
+      const inrealmSceneId = document.getElementById('rpInrealmSceneSelect').value;
+      const label = document.getElementById('rpLabel').value.trim();
+      if (!bindingId || !rezzerSceneName || !inrealmSceneId) {
+        return toast('请选择 Binding、填写 Rezz Box 场景物体名并选择配套云端场景');
+      }
+      await api('/api/v1/rezzer-presets', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          binding_id: bindingId,
+          rezzer_scene_name: rezzerSceneName,
+          inrealm_scene_id: inrealmSceneId,
+          label,
+        }),
+      });
+      document.getElementById('rpRezzerSceneName').value = '';
+      document.getElementById('rpLabel').value = '';
+      toast(`已保存配套映射: ${rezzerSceneName}`);
+      await refreshAll();
+    }
+
+    async function activateRezzerPreset(presetId) {
+      const res = await api(`/api/v1/rezzer-presets/${presetId}/activate`, {
+        method: 'POST',
+        headers: authHeaders(false),
+      });
+      toast(`已切换配套场景: ${res.rezzer_scene_name} <-> ${res.inrealm_scene_title}`);
+      await refreshAll();
+    }
+
+    async function deleteRezzerPreset(presetId) {
+      if (!confirm('确认删除该条配套映射？')) return;
+      await api(`/api/v1/rezzer-presets/${presetId}`, {
+        method: 'DELETE',
+        headers: authHeaders(false),
+      });
+      toast('已删除配套映射');
+      await refreshAll();
+    }
 
   </script>
 </body>
