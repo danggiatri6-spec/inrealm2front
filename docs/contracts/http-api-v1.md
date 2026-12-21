@@ -12,6 +12,8 @@ Transport: HTTPS in deployed environments. JSON request/response bodies unless t
 | Owner API key | `X-API-Key` or `Authorization: Bearer <key>` | Owner Console / trusted owner clients | Cloud stores token hash; never embed in public Viewer |
 | Provisioning key | `X-InRealm-Provisioning-Key` | Administrative provisioning service only | Cloud configuration secret; never send to browser Viewer or Owner Console |
 | Gateway token | `X-InRealm-Gateway` | SL region gateway | Cloud stores token hash; reveal only once on gateway creation |
+| SL viewer identity | `X-InRealm-SL-Avatar-UUID`, `X-InRealm-SL-Username`, `X-InRealm-SL-Timestamp`, `X-InRealm-SL-Signature`, `X-InRealm-SL-Nonce` | Native InRealm Viewer only | HMAC-signed assertion; five-minute timestamp window; one-time nonce per avatar |
+| Checkout entitlement | `checkout_signature` in server-to-server order/delivery body | Trusted checkout service | HMAC-SHA256 using `INREALM_CHECKOUT_SECRET`; never send the secret to browser code |
 | Preview ticket | URL path `/api/v1/preview/{ticket}` | Public Viewer | Opaque, short-lived, single-use; do not log or persist |
 | Asset grant | Bearer token in Cloud-issued delivery URL | Public Viewer | Opaque, short-lived, scoped to one revision/path/digest; do not log or persist |
 
@@ -230,3 +232,51 @@ python scripts/export_openapi.py --check
 ```
 
 The check exits non-zero if the artifact is missing or stale. Regenerate and review the JSON whenever a route, request/response schema, authentication declaration, or documented status code changes. Do not hand-edit the generated JSON. The Markdown contract remains the human-readable explanation of security semantics and client behavior; the generated OpenAPI file is the machine-readable description of the FastAPI surface. Neither replaces integration tests.
+
+
+## 8. SL-linked InRealm Inventory and parcel instances
+
+These routes are implemented by the InRealm Cloud backend for the native SL Viewer. The public Three.js preview in this repository remains read-only and must not receive SL viewer secrets or identity headers.
+
+| Method and path | Auth | Request | Success response | Purpose |
+|---|---|---|---|---|
+| `POST /api/v1/inrealm/guest-orders` | Checkout entitlement signature | `GuestOrderIn` JSON | 201 purchase reference | Store a checkout-verified item addressed to a normalized SL username, pending first-login claim |
+| `POST /api/v1/inrealm/guest-purchase` | SL viewer identity + checkout entitlement signature | `GuestPurchaseIn` JSON | 201 inventory item | Deliver a checkout-verified item directly to the current SL avatar; idempotent by purchase reference |
+| `POST /api/v1/inrealm/sl-claim` | SL viewer identity | No body | `{ claimed, items }` | Claim only unbound username-addressed items matching the current normalized SL username |
+| `GET /api/v1/inrealm/inventory` | SL viewer identity | None | `{ items }` | Read the current avatar's InRealm inventory |
+| `GET /api/v1/inrealm/parcels/{parcelUuid}/instances` | SL viewer identity | None | `{ parcelUuid, instances }` | Load persisted placements for a parcel |
+| `POST /api/v1/inrealm/parcels/{parcelUuid}/instances` | SL viewer identity | `ParcelInstanceCreate` JSON | 201 `{ instance }` | Rez an item owned by the current avatar |
+| `POST /api/v1/inrealm/parcels/{parcelUuid}/instances/{instanceId}/copy` | SL viewer identity | `{ offset: [x,y,z] }` | 201 `{ instance }` | Persist a copy; server checks item copy permission and ownership |
+| `PATCH /api/v1/inrealm/parcels/{parcelUuid}/instances/{instanceId}` | SL viewer identity | Position/rotation/scale JSON | 200 `{ instance }` | Persist a transform |
+| `POST /api/v1/inrealm/parcels/{parcelUuid}/instances/{instanceId}/transform` | SL viewer identity | Same transform JSON | 200 `{ instance }` | JSON-compatible alias used by the native Viewer HTTP adapter |
+| `DELETE /api/v1/inrealm/parcels/{parcelUuid}/instances/{instanceId}` | SL viewer identity | None | 204 empty | Delete an instance owned by the current avatar |
+| `DELETE /api/v1/inrealm/parcels/{parcelUuid}/instances?owned_item_id={inventoryItemId}` | SL viewer identity | None | 200 `{ deleted }` | Delete all matching instances owned by the current avatar |
+
+### SL identity signature
+
+The native Viewer sends the normalized lowercase avatar UUID and account username. When `INREALM_VIEWER_SECRET` is configured, the signature is:
+
+```text
+HMAC_SHA256(INREALM_VIEWER_SECRET,
+  avatar_uuid + "|" + username + "|" + unix_timestamp + "|" + nonce)
+```
+
+The signature is hex-encoded. The timestamp must be within 300 seconds of server time. The nonce is a fresh 16-byte random value encoded as 32 lowercase hexadecimal characters and may be used only once per avatar UUID. Production requires `INREALM_VIEWER_SECRET` (at least 32 characters). Development may omit it.
+
+This protects request integrity and replay handling, but it is not an authoritative Linden Lab identity attestation: a shared secret distributed to client software can be extracted. Do not treat the HMAC alone as proof that a claimed UUID belongs to the person operating the client.
+
+### Checkout entitlement signature
+
+The checkout service signs the pipe-delimited canonical fields with HMAC-SHA256 using `INREALM_CHECKOUT_SECRET`. For `guest-orders`, the fields are:
+
+```text
+purchase_ref|normalized_sl_username|asset_id|asset_url|name|lowercase_category|allow_copy_0_or_1
+```
+
+For `guest-purchase`, replace `normalized_sl_username` with the authenticated lowercase `avatar_uuid`. The resulting 64-character lowercase hex digest is sent as `checkout_signature`. Production requires a checkout secret of at least 32 characters. The secret must remain server-side.
+
+### Current boundary
+
+Parcel instance mutations currently enforce SL identity and per-instance avatar ownership, but do not yet verify Second Life land build rights or parcel group permissions against Linden Lab. Before enabling rez/transform/delete on public production parcels, connect the parcel ACL check to a trusted land-permission source or an explicit owner-managed parcel access grant. The Viewer UI alone is not an authorization boundary.
+
+Instance transforms are region/parcel-local offsets relative to the InRealm scene anchor; they are not global SL coordinates. GLB assets are keyed by asset ID for shared client-side model caching.
