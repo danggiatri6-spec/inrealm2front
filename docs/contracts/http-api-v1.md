@@ -279,4 +279,4 @@ For `guest-purchase`, replace `normalized_sl_username` with the authenticated lo
 
 Parcel instance mutations currently enforce SL identity and per-instance avatar ownership, but do not yet verify Second Life land build rights or parcel group permissions against Linden Lab. Before enabling rez/transform/delete on public production parcels, connect the parcel ACL check to a trusted land-permission source or an explicit owner-managed parcel access grant. The Viewer UI alone is not an authorization boundary.
 
-Instance transforms are region/parcel-local offsets relative to the InRealm scene anchor; they are not global SL coordinates. GLB assets are keyed by asset ID for shared client-side model caching.
+The parcel instance response includes `canModify` and an effective `allowCopy` flag for the requesting avatar; other avatars may see a placement but cannot copy, transform, or delete it. Instance transforms are region/parcel-local offsets relative to the InRealm scene anchor; they are not global SL coordinates. GLB assets are keyed by asset ID for shared client-side model caching.
