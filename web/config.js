@@ -1,9 +1,8 @@
 // Central Cloud API origin configuration for the InRealm2 Scene Viewer.
 // Resolution order:
-//   1. ?api=https://api.example.com query parameter (dev/testing)
-//   2. window.INREALM_CONFIG.apiBaseUrl (runtime injection)
-//   3. <meta name="inrealm-cloud-api-base" content="https://api.example.com" /> (deployment-time)
-//   4. Default local Cloud API origin: http://127.0.0.1:8000
+//   1. window.INREALM_CONFIG.apiBaseUrl (deployment/runtime injection)
+//   2. <meta name="inrealm-cloud-api-base" content="https://api.example.com" /> (deployment-time)
+//   3. Default local Cloud API origin: http://127.0.0.1:8000
 (function () {
   const metaEl = document.querySelector('meta[name="inrealm-cloud-api-base"]');
   const metaApi = metaEl ? metaEl.getAttribute("content") : "";
