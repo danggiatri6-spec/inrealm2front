@@ -126,6 +126,75 @@
       return hex;
     }
 
+    // Bound downloads before buffering. Content-Length is only an early check;
+    // the streaming counter is authoritative when the header is absent or false.
+    const MAX_ASSET_BYTES = 128 * 1024 * 1024;
+    async function readBoundedBody(response, logicalPath) {
+      const declared = Number(response.headers.get('content-length') || 0);
+      if (declared > MAX_ASSET_BYTES) throw new Error(`Asset exceeds size limit: ${logicalPath}`);
+      if (!response.body) {
+        const buffer = await response.arrayBuffer();
+        if (buffer.byteLength > MAX_ASSET_BYTES) throw new Error(`Asset exceeds size limit: ${logicalPath}`);
+        return buffer;
+      }
+      const reader = response.body.getReader();
+      const chunks = [];
+      let total = 0;
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > MAX_ASSET_BYTES) {
+            await reader.cancel();
+            throw new Error(`Asset exceeds size limit: ${logicalPath}`);
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      const merged = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return merged.buffer;
+    }
+
+    // GLB preview intentionally supports self-contained GLB 2.0 only.
+    // Reject external buffer/image URIs so GLTFLoader cannot fetch unverified bytes.
+    function assertSelfContainedGlb(buffer, logicalPath) {
+      const view = new DataView(buffer);
+      if (buffer.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 ||
+          view.getUint32(4, true) !== 2 || view.getUint32(8, true) !== buffer.byteLength) {
+        throw new Error(`Invalid GLB 2.0 container: ${logicalPath}`);
+      }
+      let offset = 12;
+      let document = null;
+      while (offset + 8 <= buffer.byteLength) {
+        const chunkLength = view.getUint32(offset, true);
+        const chunkType = view.getUint32(offset + 4, true);
+        offset += 8;
+        if (chunkLength > buffer.byteLength - offset) throw new Error(`Invalid GLB chunk length: ${logicalPath}`);
+        if (chunkType === 0x4e4f534a) {
+          if (document !== null) throw new Error(`Multiple GLB JSON chunks: ${logicalPath}`);
+          const jsonBytes = new Uint8Array(buffer, offset, chunkLength);
+          document = JSON.parse(new TextDecoder().decode(jsonBytes).replace(/\\u0000+$/g, '').trim());
+        }
+        offset += chunkLength;
+      }
+      if (!document || !Array.isArray(document.buffers) || document.buffers.some(item => item.uri != null)) {
+        throw new Error(`GLB must contain all buffers internally: ${logicalPath}`);
+      }
+      if (Array.isArray(document.images) && document.images.some(item =>
+        item.uri != null || !Number.isInteger(item.bufferView))) {
+        throw new Error(`GLB must contain all images internally: ${logicalPath}`);
+      }
+      if (offset !== buffer.byteLength) throw new Error(`Malformed GLB chunk layout: ${logicalPath}`);
+    }
+
     // Fetch raw asset bytes with no-store, reject redirects, and verify SHA-256 before decoding
     async function fetchVerifiedAssetBytes(assets, logicalPath) {
       const entry = assets.find(x => x.path === logicalPath);
@@ -141,7 +210,7 @@
       if (!res.ok) {
         throw new Error(`Asset download failed (${res.status}) for ${logicalPath}`);
       }
-      const buffer = await res.arrayBuffer();
+      const buffer = await readBoundedBody(res, logicalPath);
       const actualDigest = await sha256Hex(buffer);
       if (actualDigest !== entry.sha256) {
         throw new Error(`SHA-256 integrity mismatch for ${logicalPath}`);
@@ -266,6 +335,7 @@
         try {
           const verified = await fetchVerifiedAssetBytes(assets, m.asset);
           if (!verified) continue;
+          assertSelfContainedGlb(verified.buffer, m.asset);
           const gltf = await new Promise((resolve, reject) => {
             loader.parse(verified.buffer, '', resolve, reject);
           });
