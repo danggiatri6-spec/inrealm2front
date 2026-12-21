@@ -60,6 +60,7 @@ class FrontendContractAndSecurityTests(unittest.TestCase):
             self.assertIn(endpoint, contract)
         self.assertIn("INREALM_VIEWER_SECRET", contract)
         self.assertIn("INREALM_CHECKOUT_SECRET", contract)
+        self.assertIn("INREALM_ASSET_ALLOWED_HOSTS", contract)
         viewer_html = (ROOT / "web" / "viewer" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("X-InRealm-SL-Avatar-UUID", viewer_html)
         self.assertNotIn("checkout_signature", viewer_html)
