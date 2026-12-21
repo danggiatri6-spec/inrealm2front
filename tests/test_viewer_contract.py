@@ -44,6 +44,7 @@ class FrontendContractAndSecurityTests(unittest.TestCase):
             "page-publishing",
             "page-gateways",
             "page-deployments",
+            "page-parcel-access",
         ):
             self.assertIn(section_id, owner_html)
 
