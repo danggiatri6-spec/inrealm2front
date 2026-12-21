@@ -250,7 +250,10 @@ These routes are implemented by the InRealm Cloud backend for the native SL View
 | `PATCH /api/v1/inrealm/parcels/{parcelUuid}/instances/{instanceId}` | SL viewer identity | Position/rotation/scale JSON | 200 `{ instance }` | Persist a transform |
 | `POST /api/v1/inrealm/parcels/{parcelUuid}/instances/{instanceId}/transform` | SL viewer identity | Same transform JSON | 200 `{ instance }` | JSON-compatible alias used by the native Viewer HTTP adapter |
 | `DELETE /api/v1/inrealm/parcels/{parcelUuid}/instances/{instanceId}` | SL viewer identity | None | 204 empty | Delete an instance owned by the current avatar |
-| `DELETE /api/v1/inrealm/parcels/{parcelUuid}/instances?owned_item_id={inventoryItemId}` | SL viewer identity | None | 200 `{ deleted }` | Delete all matching instances owned by the current avatar |
+| `DELETE /api/v1/inrealm/parcels/{parcelUuid}/instances?owned_item_id={inventoryItemId}` | SL viewer identity + parcel build ACL | None | 200 `{ deleted }` | Delete all matching instances owned by the current avatar |
+| `PUT /api/v1/inrealm/owner/parcels/{parcelUuid}/access` | Owner API credential | `ParcelAccessUpdate` JSON | Parcel ACL | Configure parcel owner avatar, explicit builder avatar UUIDs, and enabled state |
+| `GET /api/v1/inrealm/owner/parcels/{parcelUuid}/access` | Owner API credential | None | Parcel ACL | Read the ACL configured by this owner account |
+| `DELETE /api/v1/inrealm/owner/parcels/{parcelUuid}/access` | Owner API credential | None | `{ deleted: true }` | Remove this owner's parcel ACL |
 
 ### SL identity signature
 
@@ -277,6 +280,6 @@ For `guest-purchase`, replace `normalized_sl_username` with the authenticated lo
 
 ### Current boundary
 
-Parcel instance mutations currently enforce SL identity and per-instance avatar ownership, but do not yet verify Second Life land build rights or parcel group permissions against Linden Lab. Before enabling rez/transform/delete on public production parcels, connect the parcel ACL check to a trusted land-permission source or an explicit owner-managed parcel access grant. The Viewer UI alone is not an authorization boundary.
+Parcel instance mutations now require an enabled, owner-managed parcel ACL. Missing ACLs deny rez/copy/transform/delete by default. The InRealm owner console provisions the parcel owner avatar UUID and explicit builder avatar UUIDs using an owner API credential; only that owner account can read, update, or remove its ACL. This is an application-level grant registry, not yet a live verification of Second Life land ownership, group roles, or parcel build flags. The UUID values must be provisioned from a trusted administrative workflow; never accept them as proof merely because a Viewer sends them. Before broad public rollout, connect provisioning and revocation to a trusted land-permission source or a Linden Lab-supported attestation. Parcel instance reads remain available to signed-in viewers; the Viewer UI alone is not an authorization boundary.
 
 The parcel instance response includes `canModify` and an effective `allowCopy` flag for the requesting avatar; other avatars may see a placement but cannot copy, transform, or delete it. Instance transforms are region/parcel-local offsets relative to the InRealm scene anchor; they are not global SL coordinates. GLB assets are keyed by asset ID for shared client-side model caching.
