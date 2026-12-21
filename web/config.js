@@ -5,14 +5,11 @@
 //   3. <meta name="inrealm-cloud-api-base" content="https://api.example.com" /> (deployment-time)
 //   4. Default local Cloud API origin: http://127.0.0.1:8000
 (function () {
-  const params = new URLSearchParams(window.location.search);
-  const queryApi = params.get("api");
   const metaEl = document.querySelector('meta[name="inrealm-cloud-api-base"]');
   const metaApi = metaEl ? metaEl.getAttribute("content") : "";
   const defaultApi = "http://127.0.0.1:8000";
 
   const raw = (
-    queryApi ||
     (window.INREALM_CONFIG && window.INREALM_CONFIG.apiBaseUrl) ||
     metaApi ||
     defaultApi
