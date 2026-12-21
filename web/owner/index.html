@@ -172,6 +172,7 @@
       <button data-page="publishing">4. Publishing &amp; Packs</button>
       <button data-page="gateways">5. Gateways &amp; Regions</button>
       <button data-page="deployments">6. SL Deployments</button>
+      <button data-page="parcel-access">7. Parcel Build Access</button>
     </nav>
     <div class="auth-box">
       <label>Cloud API Base</label>
@@ -534,6 +535,32 @@
         </table>
       </div>
     </section>
+
+    <!-- PAGE 7: PARCEL BUILD ACCESS -->
+    <section id="page-parcel-access" class="page">
+      <div class="card">
+        <h2>Parcel Build Access</h2>
+        <p class="subtitle">Configure an application-level build ACL. Missing or disabled ACLs block rez, copy, transform and delete.</p>
+        <label>SL Parcel UUID</label>
+        <input id="parcelAclUuid" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+        <div class="grid-2">
+          <div>
+            <label>Parcel Owner Avatar UUID</label>
+            <input id="parcelAclOwner" placeholder="SL avatar UUID" />
+          </div>
+          <div>
+            <label>Authorized Builder Avatar UUIDs (one per line or comma-separated)</label>
+            <textarea id="parcelAclBuilders" rows="5" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></textarea>
+          </div>
+        </div>
+        <label><input id="parcelAclEnabled" type="checkbox" checked style="width:auto;margin-right:8px;" /> ACL enabled</label>
+        <button class="btn" onclick="saveParcelAccess()">Save / Update ACL</button>
+        <button class="btn sec" onclick="loadParcelAccess()">Load ACL</button>
+        <button class="btn danger" onclick="deleteParcelAccess()">Revoke ACL</button>
+        <p class="subtitle" style="margin-top:12px;">Important: this registry does not query Linden Lab in real time. Only enter parcel owner and builder UUIDs after verifying them through a trusted administrative workflow. Viewer-supplied identity headers are not proof of land ownership.</p>
+      </div>
+    </section>
+
   </main>
 
   
@@ -636,6 +663,63 @@
         throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
       }
       return data;
+    }
+
+
+    async function loadParcelAccess() {
+      const parcel = document.getElementById('parcelAclUuid').value.trim();
+      if (!parcel) return toast('Enter a parcel UUID first');
+      try {
+        const data = await api(`/api/v1/inrealm/owner/parcels/${encodeURIComponent(parcel)}/access`, {
+          headers: authHeaders(false),
+        });
+        document.getElementById('parcelAclOwner').value = data.parcelOwnerAvatarUuid || '';
+        document.getElementById('parcelAclBuilders').value = (data.builderAvatarUuids || []).join('\n');
+        document.getElementById('parcelAclEnabled').checked = Boolean(data.enabled);
+        toast('Parcel ACL loaded');
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function saveParcelAccess() {
+      const parcel = document.getElementById('parcelAclUuid').value.trim();
+      const owner = document.getElementById('parcelAclOwner').value.trim();
+      const builders = document.getElementById('parcelAclBuilders').value
+        .split(/[\n,;]+/).map(value => value.trim()).filter(Boolean);
+      if (!parcel || !owner) return toast('Parcel UUID and parcel owner avatar UUID are required');
+      try {
+        const data = await api(`/api/v1/inrealm/owner/parcels/${encodeURIComponent(parcel)}/access`, {
+          method: 'PUT',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            parcel_owner_avatar_uuid: owner,
+            builder_avatar_uuids: builders,
+            enabled: document.getElementById('parcelAclEnabled').checked,
+          }),
+        });
+        toast(`Parcel ACL saved (${data.builderAvatarUuids.length} builder(s))`);
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function deleteParcelAccess() {
+      const parcel = document.getElementById('parcelAclUuid').value.trim();
+      if (!parcel) return toast('Enter a parcel UUID first');
+      if (!confirm('Revoke this parcel ACL? All parcel build mutations will be denied.')) return;
+      try {
+        await api(`/api/v1/inrealm/owner/parcels/${encodeURIComponent(parcel)}/access`, {
+          method: 'DELETE',
+          headers: authHeaders(false),
+        });
+        document.getElementById('parcelAclOwner').value = '';
+        document.getElementById('parcelAclBuilders').value = '';
+        document.getElementById('parcelAclEnabled').checked = false;
+        toast('Parcel ACL revoked');
+      } catch (err) {
+        toast(err.message);
+      }
     }
 
     // Navigation
