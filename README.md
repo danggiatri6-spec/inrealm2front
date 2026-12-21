@@ -8,7 +8,8 @@ Read-only WebGL Scene Viewer for InRealm2 Scene Pack v1 compositions (360-degree
 - **No script execution**: Does not execute embedded scripts, custom shaders, or external runtime code.
 - **Strict origin & URL validation**: Only fetches assets from the configured Cloud API origin (`inrealm-cloud-api-base`) under `/api/v1/delivery/assets/{grant}`, rejecting embedded credentials, query strings, fragments, and HTTP redirects.
 - **Cryptographic integrity verification**: Downloads asset bytes with `cache: "no-store"` and verifies the SHA-256 digest via Web Crypto API (`crypto.subtle.digest`) before decoding textures or models.
-- **Zero privileged credentials**: Never stores or transmits Owner, Provisioning, or Gateway credentials.
+- **Zero privileged credentials**: Never stores or transmits Owner, Provisioning, Gateway, or SL Viewer identity-signing secrets.
+- **Separate native Viewer identity flow**: SL-linked Inventory and parcel-instance APIs are consumed by the native InRealm Viewer. This read-only web preview never receives SL identity headers or viewer secrets.
 
 ## Repository Layout
 
