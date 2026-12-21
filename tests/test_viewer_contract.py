@@ -47,6 +47,23 @@ class FrontendContractAndSecurityTests(unittest.TestCase):
         ):
             self.assertIn(section_id, owner_html)
 
+
+    def test_sl_inventory_contract_is_documented_without_web_credentials(self) -> None:
+        contract = (ROOT / "docs" / "contracts" / "http-api-v1.md").read_text(encoding="utf-8")
+        for endpoint in (
+            "/api/v1/inrealm/guest-orders",
+            "/api/v1/inrealm/guest-purchase",
+            "/api/v1/inrealm/sl-claim",
+            "/api/v1/inrealm/inventory",
+            "/api/v1/inrealm/parcels/{parcelUuid}/instances",
+        ):
+            self.assertIn(endpoint, contract)
+        self.assertIn("INREALM_VIEWER_SECRET", contract)
+        self.assertIn("INREALM_CHECKOUT_SECRET", contract)
+        viewer_html = (ROOT / "web" / "viewer" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("X-InRealm-SL-Avatar-UUID", viewer_html)
+        self.assertNotIn("checkout_signature", viewer_html)
+
     def test_example_manifest_matches_schema_basics(self) -> None:
         schema = json.loads((ROOT / "schemas" / "scene-pack-v1.schema.json").read_text(encoding="utf-8"))
         manifest = json.loads((ROOT / "examples" / "scene-pack-v1" / "manifest.json").read_text(encoding="utf-8"))
