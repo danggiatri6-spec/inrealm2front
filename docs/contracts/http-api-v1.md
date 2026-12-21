@@ -273,7 +273,7 @@ The checkout service signs the pipe-delimited canonical fields with HMAC-SHA256 
 purchase_ref|normalized_sl_username|asset_id|asset_url|name|lowercase_category|allow_copy_0_or_1
 ```
 
-For `guest-purchase`, replace `normalized_sl_username` with the authenticated lowercase `avatar_uuid`. The resulting 64-character lowercase hex digest is sent as `checkout_signature`. Production requires a checkout secret of at least 32 characters. The secret must remain server-side.
+For `guest-purchase`, replace `normalized_sl_username` with the authenticated lowercase `avatar_uuid`. The resulting 64-character lowercase hex digest is sent as `checkout_signature`. Production requires a checkout secret of at least 32 characters. The secret must remain server-side. Production also requires `INREALM_ASSET_ALLOWED_HOSTS`, a comma-separated allowlist of HTTPS hostnames accepted for catalog asset URLs; do not accept arbitrary client-provided asset hosts.
 
 ### Current boundary
 
