@@ -181,11 +181,11 @@
         if (chunkType === 0x4e4f534a) {
           if (document !== null) throw new Error(`Multiple GLB JSON chunks: ${logicalPath}`);
           const jsonBytes = new Uint8Array(buffer, offset, chunkLength);
-          document = JSON.parse(new TextDecoder().decode(jsonBytes).replace(/\\u0000+$/g, '').trim());
+          document = JSON.parse(new TextDecoder().decode(jsonBytes).trim());
         }
         offset += chunkLength;
       }
-      if (!document || !Array.isArray(document.buffers) || document.buffers.some(item => item.uri != null)) {
+      if (!document || !Array.isArray(document.buffers) || document.buffers.length !== 1 || document.buffers.some(item => item.uri != null)) {
         throw new Error(`GLB must contain all buffers internally: ${logicalPath}`);
       }
       if (Array.isArray(document.images) && document.images.some(item =>
