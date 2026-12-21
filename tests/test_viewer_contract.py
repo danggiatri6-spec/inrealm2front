@@ -25,7 +25,7 @@ class FrontendContractAndSecurityTests(unittest.TestCase):
 
     def test_public_viewer_isolates_owner_and_gateway_headers(self) -> None:
         viewer_html = (ROOT / "web" / "viewer" / "index.html").read_text(encoding="utf-8")
-        for forbidden_in_viewer in ("X-API-Key", "X-InRealm-Gateway", "X-InRealm-Provisioning-Key"):
+        for forbidden_in_viewer in ("X-API-Key", "X-InRealm-Gateway", "X-InRealm-Provisioning-Key", "X-InRealm-SL-Avatar-UUID", "X-InRealm-SL-Signature", "INREALM_VIEWER_SECRET"):
             self.assertNotIn(forbidden_in_viewer, viewer_html)
         self.assertIn('name="inrealm-cloud-api-base"', viewer_html)
         self.assertIn('name="referrer" content="no-referrer"', viewer_html)
