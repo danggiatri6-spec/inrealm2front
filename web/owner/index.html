@@ -817,7 +817,7 @@
           <td>${esc(s.visibility)}</td>
           <td>rev ${s.current_revision}</td>
           <td>
-            <button class="btn sm sec" onclick="editScene('${esc(s.id)}', '${esc(s.title)}')">Rename</button>
+            <button class="btn sm sec" data-action="rename-scene" data-scene-id="${esc(s.id)}" data-scene-title="${esc(s.title)}">Rename</button>
             <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
             <button class="btn sm sec" onclick="previewScene('${esc(s.id)}', ${s.current_revision})">Preview</button>
             <button class="btn sm danger" onclick="deleteScene('${esc(s.id)}')">Delete</button>
@@ -1376,6 +1376,12 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       initGatewayStatusPolling();
+      const scenesBody = document.getElementById('scenesTableBody');
+      scenesBody?.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-action="rename-scene"]');
+        if (!button || !scenesBody.contains(button)) return;
+        editScene(button.dataset.sceneId, button.dataset.sceneTitle);
+      });
     });
 
   
