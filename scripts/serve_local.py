@@ -20,4 +20,5 @@ if __name__ == "__main__":
     handler = partial(ViewerHandler, directory=str(WEB_ROOT))
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     print(f"InRealm2 Scene Viewer serving at http://127.0.0.1:{port}/viewer/?ticket=<ticket>")
+    print(f"Mobile watch page: http://127.0.0.1:{port}/watch/#t=<ticket>")
     server.serve_forever()

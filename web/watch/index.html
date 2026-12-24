@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="inrealm-cloud-api-base" content="http://127.0.0.1:8000" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0b0d10" />
+  <title>InRealm Mobile Stream</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; background: #000; color: #e8eaed; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+    #stage { position: fixed; inset: 0; background: #000; }
+    #video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+    .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 20; }
+    #status { background: linear-gradient(180deg, rgba(4, 8, 14, 0.86), rgba(4, 8, 14, 0.96)); }
+    #status.visible { display: flex; }
+    #status .box { max-width: 420px; }
+    #status h1 { font-size: 18px; font-weight: 600; letter-spacing: 0.02em; margin-bottom: 8px; }
+    #status p { color: #9aa3af; font-size: 14px; line-height: 1.5; }
+    .spinner { width: 34px; height: 34px; margin: 0 auto 16px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.14); border-top-color: #9ecbff; animation: spin 0.9s linear infinite; }
+    #status.terminal .spinner { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #topbar { position: fixed; top: 0; left: 0; right: 0; padding: max(10px, env(safe-area-inset-top)) 12px 10px; display: flex; align-items: center; gap: 8px; z-index: 15; background: linear-gradient(180deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0)); pointer-events: none; transition: opacity 0.25s ease; }
+    #topbar.hidden { opacity: 0; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(12, 15, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 12px; color: #d7dde5; backdrop-filter: blur(8px); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #6b7280; }
+    .dot.live { background: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.8); }
+    .dot.wait { background: #f59e0b; }
+    #bottombar { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 12px max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; z-index: 15; background: linear-gradient(0deg, rgba(0, 0, 0, 0.68), rgba(0, 0, 0, 0)); transition: opacity 0.25s ease; }
+    #bottombar.hidden { opacity: 0; pointer-events: none; }
+    #bottombar .spacer { flex: 1; }
+    button.ctrl { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(12, 15, 20, 0.72); color: #e8eaed; font-size: 14px; cursor: pointer; backdrop-filter: blur(8px); touch-action: manipulation; }
+    button.ctrl:active { background: rgba(255, 255, 255, 0.18); }
+    button.ctrl:focus-visible { outline: 2px solid #9ecbff; outline-offset: 2px; }
+    #tapToPlay { background: rgba(0, 0, 0, 0.55); cursor: pointer; }
+    #tapToPlay.visible { display: flex; }
+    #tapToPlay span { padding: 12px 20px; border-radius: 999px; background: rgba(12, 15, 20, 0.8); border: 1px solid rgba(255, 255, 255, 0.22); font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <video id="video" autoplay playsinline muted></video>
+  </div>
+
+  <div id="topbar">
+    <span class="pill"><span id="liveDot" class="dot"></span><span id="liveText">Connecting</span></span>
+    <span id="quality" class="pill" hidden></span>
+  </div>
+
+  <div id="bottombar">
+    <button id="muteBtn" class="ctrl" type="button" aria-pressed="true">Unmute</button>
+    <span class="spacer"></span>
+    <button id="fsBtn" class="ctrl" type="button">Fullscreen</button>
+  </div>
+
+  <div id="tapToPlay" class="overlay" role="button" tabindex="0">
+    <span>Tap to play</span>
+  </div>
+
+  <div id="status" class="overlay visible" role="status" aria-live="polite">
+    <div class="box">
+      <div class="spinner" aria-hidden="true"></div>
+      <h1 id="statusTitle">Connecting…</h1>
+      <p id="statusDetail">Redeeming your one-time watch link.</p>
+    </div>
+  </div>
+
+  <script src="../config.js"></script>
+  <script>
+  (function () {
+    "use strict";
+
+    var ENVELOPE_VERSION = 1;
+    var STORAGE_KEY = "inrealm.watch.session.v1";
+    var RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000, 12000];
+    var TERMINAL_CLOSE_CODES = { 4401: "access_revoked", 4404: "not_found", 4410: "session_ended" };
+    var TICKET_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+
+    var el = {
+      video: document.getElementById("video"),
+      status: document.getElementById("status"),
+      statusTitle: document.getElementById("statusTitle"),
+      statusDetail: document.getElementById("statusDetail"),
+      liveDot: document.getElementById("liveDot"),
+      liveText: document.getElementById("liveText"),
+      quality: document.getElementById("quality"),
+      muteBtn: document.getElementById("muteBtn"),
+      fsBtn: document.getElementById("fsBtn"),
+      topbar: document.getElementById("topbar"),
+      bottombar: document.getElementById("bottombar"),
+      tapToPlay: document.getElementById("tapToPlay")
+    };
+
+    var state = {
+      credential: null,
+      credentialExpiresAt: 0,
+      sessionId: null,
+      signalingUrl: null,
+      iceServers: [],
+      ws: null,
+      pc: null,
+      pendingCandidates: [],
+      reconnectAttempt: 0,
+      reconnectTimer: 0,
+      terminal: false,
+      heartbeatTimer: 0,
+      helloWatchdog: 0,
+      hideControlsTimer: 0,
+      lastPongAt: 0
+    };
+
+    function apiBase() {
+      var configured = window.INREALM_CONFIG && window.INREALM_CONFIG.apiBaseUrl;
+      return typeof configured === "string" && configured ? configured.replace(/\/+$/, "") : "";
+    }
+
+    function showStatus(title, detail, options) {
+      var terminal = !!(options && options.terminal);
+      el.statusTitle.textContent = title;
+      el.statusDetail.textContent = detail || "";
+      el.status.classList.add("visible");
+      el.status.classList.toggle("terminal", terminal);
+    }
+
+    function hideStatus() {
+      el.status.classList.remove("visible");
+    }
+
+    function setLive(dotState, text, qualityText) {
+      el.liveDot.classList.remove("live", "wait");
+      if (dotState) { el.liveDot.classList.add(dotState); }
+      el.liveText.textContent = text;
+      if (qualityText) {
+        el.quality.textContent = qualityText;
+        el.quality.hidden = false;
+      }
+    }
+
+    function scheduleControlsHide() {
+      clearTimeout(state.hideControlsTimer);
+      el.topbar.classList.remove("hidden");
+      el.bottombar.classList.remove("hidden");
+      state.hideControlsTimer = setTimeout(function () {
+        if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+          el.topbar.classList.add("hidden");
+          el.bottombar.classList.add("hidden");
+        }
+      }, 4500);
+    }
+
+    function clearStoredSession() {
+      try { sessionStorage.removeItem(STORAGE_KEY); } catch (_) { /* storage disabled */ }
+    }
+
+    function storeSession() {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+          credential: state.credential,
+          credentialExpiresAt: state.credentialExpiresAt,
+          sessionId: state.sessionId,
+          signalingUrl: state.signalingUrl,
+          iceServers: state.iceServers
+        }));
+      } catch (_) { /* storage disabled: keep in memory only */ }
+    }
+
+    function loadStoredSession() {
+      try {
+        var raw = sessionStorage.getItem(STORAGE_KEY);
+        if (!raw) { return null; }
+        var parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.credential !== "string" || typeof parsed.signalingUrl !== "string") { return null; }
+        if (!parsed.credentialExpiresAt || parsed.credentialExpiresAt <= Date.now()) { return null; }
+        return parsed;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function readTicketFromFragment() {
+      var hash = window.location.hash || "";
+      var match = /(?:^#|&)t=([^&]+)/.exec(hash);
+      if (!match) { return ""; }
+      var value = "";
+      try { value = decodeURIComponent(match[1]); } catch (_) { return ""; }
+      return TICKET_PATTERN.test(value) ? value : "";
+    }
+
+    function stripFragment() {
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch (_) { /* ignore */ }
+    }
+
+    function validateSignalingUrl(raw) {
+      var parsed;
+      try { parsed = new URL(raw); } catch (_) { return null; }
+      if (parsed.username || parsed.password) { return null; }
+      if (window.location.protocol === "https:" && parsed.protocol !== "wss:") { return null; }
+      if (parsed.protocol !== "wss:" && parsed.protocol !== "ws:") { return null; }
+      return parsed.toString();
+    }
+
+    function sendFrame(message) {
+      if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { return false; }
+      state.ws.send(JSON.stringify({ v: ENVELOPE_VERSION, type: message.type, payload: message.payload || {} }));
+      return true;
+    }
+
+    function teardownPeer() {
+      state.pendingCandidates = [];
+      if (state.pc) {
+        try {
+          state.pc.ontrack = null;
+          state.pc.onicecandidate = null;
+          state.pc.onconnectionstatechange = null;
+          state.pc.close();
+        } catch (_) { /* ignore */ }
+        state.pc = null;
+      }
+      el.video.srcObject = null;
+      el.tapToPlay.classList.remove("visible");
+    }
+
+    function terminalStop(title, detail) {
+      state.terminal = true;
+      clearTimeout(state.reconnectTimer);
+      clearInterval(state.heartbeatTimer);
+      clearTimeout(state.helloWatchdog);
+      teardownPeer();
+      if (state.ws) {
+        try { state.ws.onclose = null; state.ws.close(1000, "client_done"); } catch (_) { /* ignore */ }
+        state.ws = null;
+      }
+      clearStoredSession();
+      setLive(null, "Ended");
+      el.topbar.classList.remove("hidden");
+      el.bottombar.classList.add("hidden");
+      showStatus(title, detail, { terminal: true });
+    }
+
+    function detachSocket() {
+      if (!state.ws) { return; }
+      var ws = state.ws;
+      state.ws = null;
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
+      try { ws.close(1000, "client_reconnect"); } catch (_) { /* ignore */ }
+    }
+
+    function scheduleReconnect() {
+      if (state.terminal) { return; }
+      detachSocket();
+      clearInterval(state.heartbeatTimer);
+      clearTimeout(state.helloWatchdog);
+      if (!state.credential || state.credentialExpiresAt <= Date.now() + 1500) {
+        terminalStop("Link expired", "This watch link is no longer valid. Ask the PC user for a new link.");
+        return;
+      }
+      var delay = RECONNECT_DELAYS_MS[Math.min(state.reconnectAttempt, RECONNECT_DELAYS_MS.length - 1)];
+      state.reconnectAttempt += 1;
+      setLive("wait", "Reconnecting");
+      showStatus("Connection lost", "Reconnecting in " + Math.round(delay / 1000) + "s…");
+      clearTimeout(state.reconnectTimer);
+      state.reconnectTimer = setTimeout(function () {
+        openSignaling();
+      }, delay);
+    }
+
+    function closePeer() {
+      teardownPeer();
+    }
+
+    function handleServerFrame(frame) {
+      if (!frame || frame.v !== ENVELOPE_VERSION || typeof frame.type !== "string" || !frame.payload || typeof frame.payload !== "object") { return; }
+      var payload = frame.payload;
+      switch (frame.type) {
+        case "hello_ok":
+          state.reconnectAttempt = 0;
+          state.lastPongAt = Date.now();
+          if (Array.isArray(payload.ice_servers) && payload.ice_servers.length) {
+            state.iceServers = payload.ice_servers;
+          }
+          startHeartbeat(typeof payload.heartbeat_seconds === "number" ? payload.heartbeat_seconds : 20);
+          if (payload.status === "live") {
+            setLive("wait", "Waiting for video");
+            showStatus("Connected", "Waiting for the PC stream to start…");
+          } else {
+            setLive("wait", "Waiting for PC");
+            showStatus("Waiting for PC", "The PC stream is not publishing yet. Keep this page open.");
+          }
+          break;
+        case "offer":
+          handleOffer(payload).catch(function () {
+            setLive("wait", "Negotiation failed");
+            showStatus("Playback error", "Could not negotiate the video stream. Retrying…");
+            scheduleReconnect();
+          });
+          break;
+        case "ice":
+          handleRemoteCandidate(payload.candidate);
+          break;
+        case "publisher_left":
+          closePeer();
+          setLive("wait", "Waiting for PC");
+          showStatus("Waiting for PC", "The PC stream paused. Reconnect will happen automatically.");
+          break;
+        case "publisher_joined":
+          closePeer();
+          setLive("wait", "Waiting for video");
+          showStatus("Connected", "Waiting for the PC stream to start…");
+          break;
+        case "viewers_revoked":
+          terminalStop("Access revoked", "The PC owner revoked this viewing session.");
+          break;
+        case "session_ended":
+          terminalStop("Stream ended", "The PC user ended this stream session.");
+          break;
+        case "pong":
+          state.lastPongAt = Date.now();
+          break;
+        case "error":
+          break;
+        default:
+          break;
+      }
+    }
+
+    async function handleOffer(payload) {
+      if (typeof payload.sdp !== "string" || payload.sdp.indexOf("v=0") !== 0) { return; }
+      closePeer();
+      var pc = new RTCPeerConnection({ iceServers: state.iceServers });
+      state.pc = pc;
+      pc.ontrack = function (event) {
+        var stream = event.streams && event.streams[0] ? event.streams[0] : new MediaStream([event.track]);
+        el.video.srcObject = stream;
+        el.video.muted = true;
+        var attempt = el.video.play();
+        if (attempt && typeof attempt.catch === "function") {
+          attempt.catch(function () { el.tapToPlay.classList.add("visible"); });
+        }
+      };
+      pc.onicecandidate = function (event) {
+        if (event.candidate) {
+          sendFrame({ type: "ice", payload: { candidate: event.candidate.toJSON() } });
+        } else {
+          sendFrame({ type: "ice", payload: { candidate: null } });
+        }
+      };
+      pc.onconnectionstatechange = function () {
+        if (pc !== state.pc) { return; }
+        var s = pc.connectionState;
+        if (s === "connected") {
+          setLive("live", "LIVE");
+          hideStatus();
+          scheduleControlsHide();
+        } else if (s === "failed" || s === "disconnected") {
+          setLive("wait", "Reconnecting");
+          showStatus("Connection lost", "Reconnecting…");
+        }
+      };
+      await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp });
+      var answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendFrame({ type: "answer", payload: { sdp: pc.localDescription.sdp } });
+      drainPendingCandidates();
+    }
+
+    function handleRemoteCandidate(candidate) {
+      if (!state.pc) { return; }
+      if (!state.pc.remoteDescription) {
+        state.pendingCandidates.push(candidate);
+        return;
+      }
+      state.pc.addIceCandidate(candidate || null).catch(function () { /* end-of-candidates can be benign */ });
+    }
+
+    function drainPendingCandidates() {
+      if (!state.pc) { return; }
+      var queued = state.pendingCandidates;
+      state.pendingCandidates = [];
+      queued.forEach(function (candidate) {
+        state.pc.addIceCandidate(candidate || null).catch(function () {});
+      });
+    }
+
+    function startHeartbeat(seconds) {
+      clearInterval(state.heartbeatTimer);
+      var interval = Math.max(5, Math.min(60, seconds)) * 1000;
+      state.heartbeatTimer = setInterval(function () {
+        if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { return; }
+        if (state.lastPongAt && Date.now() - state.lastPongAt > interval * 3) {
+          try { state.ws.close(4001, "heartbeat_timeout"); } catch (_) { /* ignore */ }
+          return;
+        }
+        sendFrame({ type: "ping", payload: {} });
+      }, interval);
+    }
+
+    function openSignaling() {
+      if (state.terminal) { return; }
+      if (!state.credential || state.credentialExpiresAt <= Date.now()) {
+        terminalStop("Link expired", "This watch link is no longer valid. Ask the PC user for a new link.");
+        return;
+      }
+      var url = validateSignalingUrl(state.signalingUrl || "");
+      if (!url) {
+        terminalStop("Configuration error", "The signaling address returned by the server is not usable on this page.");
+        return;
+      }
+      setLive("wait", "Connecting");
+      showStatus("Connecting…", "Negotiating the signaling channel.");
+
+      var ws;
+      try { ws = new WebSocket(url); } catch (_) { scheduleReconnect(); return; }
+      state.ws = ws;
+
+      state.helloWatchdog = setTimeout(function () {
+        if (state.ws === ws && ws.readyState === WebSocket.OPEN) {
+          try { ws.close(4002, "hello_timeout"); } catch (_) { /* ignore */ }
+        }
+      }, 8000);
+
+      ws.onopen = function () {
+        if (state.ws !== ws) { return; }
+        sendFrame({ type: "hello", payload: { role: "watcher", credential: state.credential } });
+      };
+      ws.onmessage = function (event) {
+        if (state.ws !== ws || typeof event.data !== "string") { return; }
+        clearTimeout(state.helloWatchdog);
+        var frame;
+        try { frame = JSON.parse(event.data); } catch (_) { return; }
+        handleServerFrame(frame);
+      };
+      ws.onerror = function () { /* onclose handles retry */ };
+      ws.onclose = function (event) {
+        if (state.ws !== ws) { return; }
+        state.ws = null;
+        clearTimeout(state.helloWatchdog);
+        clearInterval(state.heartbeatTimer);
+        if (state.terminal) { return; }
+        var terminalReason = TERMINAL_CLOSE_CODES[event.code];
+        if (terminalReason === "access_revoked") {
+          terminalStop("Access revoked", "The PC owner revoked this viewing session.");
+        } else if (terminalReason === "session_ended") {
+          terminalStop("Stream ended", "The PC user ended this stream session.");
+        } else if (terminalReason === "not_found") {
+          terminalStop("Stream unavailable", "This stream session no longer exists.");
+        } else {
+          scheduleReconnect();
+        }
+      };
+    }
+
+    async function redeem(ticket) {
+      var base = apiBase();
+      if (!base) {
+        showStatus("Configuration error", "Cloud API origin is not configured.", { terminal: true });
+        return null;
+      }
+      var response;
+      try {
+        response = await fetch(base + "/api/v1/stream/tickets/" + encodeURIComponent(ticket) + "/redeem", {
+          method: "POST",
+          mode: "cors",
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error",
+          referrerPolicy: "no-referrer",
+          headers: { "Accept": "application/json" }
+        });
+      } catch (_) {
+        showStatus("Network error", "Could not reach the InRealm gateway. Check the connection and reload.", { terminal: true });
+        return null;
+      }
+      if (response.status === 404) {
+        showStatus("Link expired", "This watch link was already used, expired, or was revoked. Ask the PC user for a new link.", { terminal: true });
+        return null;
+      }
+      if (response.status === 410) {
+        showStatus("Stream ended", "The PC user ended this stream session.", { terminal: true });
+        return null;
+      }
+      if (!response.ok) {
+        showStatus("Connection failed", "The gateway answered with HTTP " + response.status + ".", { terminal: true });
+        return null;
+      }
+      var body;
+      try { body = await response.json(); } catch (_) {
+        showStatus("Connection failed", "The gateway returned an unreadable response.", { terminal: true });
+        return null;
+      }
+      var expiresAt = Date.parse(body.credential_expires_at || "");
+      if (typeof body.view_credential !== "string" || !body.view_credential || typeof body.signaling_url !== "string" || !isFinite(expiresAt)) {
+        showStatus("Connection failed", "The gateway returned an incomplete session description.", { terminal: true });
+        return null;
+      }
+      return {
+        credential: body.view_credential,
+        credentialExpiresAt: expiresAt,
+        sessionId: typeof body.session_id === "string" ? body.session_id : "",
+        signalingUrl: body.signaling_url,
+        iceServers: Array.isArray(body.ice_servers) ? body.ice_servers : []
+      };
+    }
+
+    function bindControls() {
+      el.muteBtn.addEventListener("click", function () {
+        el.video.muted = !el.video.muted;
+        el.muteBtn.textContent = el.video.muted ? "Unmute" : "Mute";
+        el.muteBtn.setAttribute("aria-pressed", el.video.muted ? "true" : "false");
+        scheduleControlsHide();
+      });
+      el.fsBtn.addEventListener("click", function () {
+        var target = document.getElementById("stage");
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(function () {});
+        } else if (target.requestFullscreen) {
+          target.requestFullscreen().then(function () {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock("landscape").catch(function () {});
+            }
+          }).catch(function () {});
+        } else if (el.video.webkitEnterFullscreen) {
+          el.video.webkitEnterFullscreen();
+        }
+        scheduleControlsHide();
+      });
+      el.tapToPlay.addEventListener("click", function () {
+        el.video.muted = false;
+        el.muteBtn.textContent = "Mute";
+        el.muteBtn.setAttribute("aria-pressed", "false");
+        el.tapToPlay.classList.remove("visible");
+        el.video.play().catch(function (error) {
+          el.tapToPlay.classList.add("visible");
+          el.statusTitle.textContent = "Tap to play";
+          el.statusDetail.textContent = "Autoplay with sound was blocked by the browser.";
+          el.status.classList.add("visible");
+        });
+      });
+      ["pointerdown", "touchstart"].forEach(function (name) {
+        document.addEventListener(name, scheduleControlsHide, { passive: true });
+      });
+      el.video.addEventListener("playing", function () {
+        setLive("live", "LIVE");
+        hideStatus();
+        el.tapToPlay.classList.remove("visible");
+      });
+      el.video.addEventListener("waiting", function () {
+        if (state.pc && state.pc.connectionState === "connected") {
+          setLive("wait", "Buffering");
+        }
+      });
+    }
+
+    async function boot() {
+      bindControls();
+      el.muteBtn.textContent = "Unmute";
+
+      var stored = loadStoredSession();
+      if (stored) {
+        state.credential = stored.credential;
+        state.credentialExpiresAt = stored.credentialExpiresAt;
+        state.sessionId = stored.sessionId || "";
+        state.signalingUrl = stored.signalingUrl;
+        state.iceServers = Array.isArray(stored.iceServers) ? stored.iceServers : [];
+        openSignaling();
+        return;
+      }
+
+      var ticket = readTicketFromFragment();
+      if (!ticket) {
+        showStatus("No watch link", "Open the complete link shared from the PC Viewer, including the part after #.", { terminal: true });
+        return;
+      }
+      stripFragment();
+      var session = await redeem(ticket);
+      if (!session) { return; }
+      state.credential = session.credential;
+      state.credentialExpiresAt = session.credentialExpiresAt;
+      state.sessionId = session.sessionId;
+      state.signalingUrl = session.signalingUrl;
+      state.iceServers = session.iceServers;
+      storeSession();
+      openSignaling();
+    }
+
+    window.addEventListener("beforeunload", function () { teardownPeer(); });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) { scheduleControlsHide(); }
+    });
+    boot();
+  })();
+  </script>
+</body>
+</html>
