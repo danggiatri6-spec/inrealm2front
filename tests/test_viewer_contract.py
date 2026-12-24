@@ -48,6 +48,12 @@ class FrontendContractAndSecurityTests(unittest.TestCase):
         ):
             self.assertIn(section_id, owner_html)
 
+    def test_gateway_heartbeat_polling_sends_owner_authentication(self) -> None:
+        owner_html = (ROOT / "web" / "owner" / "index.html").read_text(encoding="utf-8")
+        self.assertIn(
+            "api('/api/v1/gateways/status?threshold_seconds=15', { headers: authHeaders(false) })",
+            owner_html,
+        )
 
     def test_sl_inventory_contract_is_documented_without_web_credentials(self) -> None:
         contract = (ROOT / "docs" / "contracts" / "http-api-v1.md").read_text(encoding="utf-8")
