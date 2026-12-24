@@ -1251,7 +1251,7 @@
         return;
       }
       try {
-        const data = await api('/api/v1/gateways/status?threshold_seconds=15');
+        const data = await api('/api/v1/gateways/status?threshold_seconds=15', { headers: authHeaders(false) });
         const items = data.items || [];
         if (!items.length) {
           container.innerHTML = '<span class="gw-pill"><span class="gw-dot"></span>No gateways registered yet</span>';
