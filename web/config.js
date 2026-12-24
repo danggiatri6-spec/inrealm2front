@@ -3,6 +3,8 @@
 //   1. window.INREALM_CONFIG.apiBaseUrl (deployment/runtime injection)
 //   2. <meta name="inrealm-cloud-api-base" content="https://api.example.com" /> (deployment-time)
 //   3. Default local Cloud API origin: http://127.0.0.1:8000
+// Optional dedicated signaling origins (when signaling runs on a different host
+// than apiBaseUrl) can be set as window.INREALM_CONFIG.signalingOrigins = ["https://signal.example.com"].
 (function () {
   const metaEl = document.querySelector('meta[name="inrealm-cloud-api-base"]');
   const metaApi = metaEl ? metaEl.getAttribute("content") : "";

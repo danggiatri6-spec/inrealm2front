@@ -194,12 +194,38 @@
       } catch (_) { /* ignore */ }
     }
 
+    function signalingAllowedHosts() {
+      var hosts = {};
+      function addOrigin(raw) {
+        if (typeof raw !== "string" || !raw) { return; }
+        try {
+          var u = new URL(raw);
+          if (u.protocol !== "http:" && u.protocol !== "https:" && u.protocol !== "ws:" && u.protocol !== "wss:") { return; }
+          if (u.username || u.password) { return; }
+          hosts[u.host.toLowerCase()] = true;
+        } catch (_) { /* ignore malformed configured origin */ }
+      }
+      addOrigin(apiBase());
+      if (window.location && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+        addOrigin(window.location.origin);
+      }
+      var extra = (window.INREALM_CONFIG && window.INREALM_CONFIG.signalingOrigins);
+      if (typeof extra === "string") { extra = [extra]; }
+      if (Object.prototype.toString.call(extra) === "[object Array]") {
+        for (var i = 0; i < extra.length; i++) { addOrigin(extra[i]); }
+      }
+      return hosts;
+    }
+
     function validateSignalingUrl(raw) {
       var parsed;
       try { parsed = new URL(raw); } catch (_) { return null; }
       if (parsed.username || parsed.password) { return null; }
       if (window.location.protocol === "https:" && parsed.protocol !== "wss:") { return null; }
       if (parsed.protocol !== "wss:" && parsed.protocol !== "ws:") { return null; }
+      var allowed = signalingAllowedHosts();
+      if (!Object.prototype.hasOwnProperty.call(allowed, parsed.host.toLowerCase())) { return null; }
+      if (!/^\/api\/v1\/stream\/sessions\/[^/]+\/signal\/?$/.test(parsed.pathname)) { return null; }
       return parsed.toString();
     }
 

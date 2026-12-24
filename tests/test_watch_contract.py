@@ -1,6 +1,10 @@
 """Security and contract checks for the Mobile Web Stream watch page."""
 from __future__ import annotations
 
+import json
+import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -104,6 +108,52 @@ class MobileWatchContractTests(unittest.TestCase):
         self.assertIn("clearStoredSession", self.watch_html)
         # Plain ws:// is rejected on HTTPS pages.
         self.assertIn('window.location.protocol === "https:" && parsed.protocol !== "wss:"', self.watch_html)
+
+    def test_signaling_url_host_allowlist(self) -> None:
+        self.assertIn("function signalingAllowedHosts()", self.watch_html)
+        self.assertIn("window.INREALM_CONFIG.signalingOrigins", self.watch_html)
+        self.assertIn("Object.prototype.hasOwnProperty.call(allowed, parsed.host.toLowerCase())", self.watch_html)
+        if shutil.which("node") is None:
+            self.skipTest("node is required to execute validateSignalingUrl")
+        funcs = []
+        for name in ("apiBase", "signalingAllowedHosts", "validateSignalingUrl"):
+            match = re.search(r"    function " + name + r"\(.*?(?=\n    function |\n\n    function )", self.watch_html, re.S)
+            self.assertIsNotNone(match, f"Could not extract {name}")
+            funcs.append(match.group(0).strip())
+        script = "\n".join(funcs) + """
+const results = {};
+function runCase(name, protocol, apiBaseUrl, extra, url) {
+  global.window = {
+    location: { protocol: protocol, origin: protocol === 'https:' ? 'https://watch.inrealm.example' : 'http://watch.inrealm.example' },
+    INREALM_CONFIG: Object.assign({ apiBaseUrl: apiBaseUrl }, extra || {})
+  };
+  results[name] = validateSignalingUrl(url);
+}
+runCase('same_api_origin', 'https:', 'https://api.inrealm.example', null,
+  'wss://api.inrealm.example/api/v1/stream/sessions/ss_1/signal');
+runCase('explicit_extra_origin', 'https:', 'https://api.inrealm.example',
+  { signalingOrigins: ['https://signal.inrealm.example'] },
+  'wss://signal.inrealm.example/api/v1/stream/sessions/ss_1/signal');
+runCase('untrusted_host', 'https:', 'https://api.inrealm.example', null,
+  'wss://evil.example/api/v1/stream/sessions/ss_1/signal');
+runCase('userinfo_host_spoof', 'https:', 'https://api.inrealm.example', null,
+  'wss://api.inrealm.example@evil.example/api/v1/stream/sessions/ss_1/signal');
+runCase('subdomain_spoof', 'https:', 'https://api.inrealm.example', null,
+  'wss://api.inrealm.example.evil.example/api/v1/stream/sessions/ss_1/signal');
+runCase('wrong_path', 'https:', 'https://api.inrealm.example', null,
+  'wss://api.inrealm.example/collect');
+runCase('cleartext_on_https', 'https:', 'https://api.inrealm.example', null,
+  'ws://api.inrealm.example/api/v1/stream/sessions/ss_1/signal');
+runCase('non_default_port_unlisted', 'https:', 'https://api.inrealm.example', null,
+  'wss://api.inrealm.example:8443/api/v1/stream/sessions/ss_1/signal');
+console.log(JSON.stringify(results));
+"""
+        out = subprocess.check_output(["node", "-e", script], text=True)
+        results = json.loads(out)
+        self.assertEqual(results["same_api_origin"], "wss://api.inrealm.example/api/v1/stream/sessions/ss_1/signal")
+        self.assertEqual(results["explicit_extra_origin"], "wss://signal.inrealm.example/api/v1/stream/sessions/ss_1/signal")
+        for key in ("untrusted_host", "userinfo_host_spoof", "subdomain_spoof", "wrong_path", "cleartext_on_https", "non_default_port_unlisted"):
+            self.assertIsNone(results[key], f"Case {key} must be rejected, got {results[key]}")
 
     def test_gateway_contract_documented_in_frontend_repo(self) -> None:
         contract = (ROOT / "docs" / "contracts" / "mobile-web-stream-gateway-v1.md").read_text(encoding="utf-8")
