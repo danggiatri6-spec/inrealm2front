@@ -82,6 +82,7 @@ class MobileWatchContractTests(unittest.TestCase):
             "playsinline",
             "muted",
             "el.video.muted = !el.video.muted",
+            "el.video.srcObject === stream",
             "requestFullscreen",
             'screen.orientation.lock("landscape")',
             "RECONNECT_DELAYS_MS",

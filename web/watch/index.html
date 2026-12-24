@@ -337,8 +337,12 @@
       state.pc = pc;
       pc.ontrack = function (event) {
         var stream = event.streams && event.streams[0] ? event.streams[0] : new MediaStream([event.track]);
+        if (el.video.srcObject === stream) { return; }
         el.video.srcObject = stream;
+        // Start muted so autoplay is allowed; the Unmute button enables audio.
+        // Do not re-mute if a later audio/video track reuses the same stream.
         el.video.muted = true;
+        el.muteBtn.textContent = "Unmute";
         var attempt = el.video.play();
         if (attempt && typeof attempt.catch === "function") {
           attempt.catch(function () { el.tapToPlay.classList.add("visible"); });
