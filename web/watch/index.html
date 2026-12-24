@@ -37,6 +37,18 @@
     #tapToPlay { background: rgba(0, 0, 0, 0.55); cursor: pointer; }
     #tapToPlay.visible { display: flex; }
     #tapToPlay span { padding: 12px 20px; border-radius: 999px; background: rgba(12, 15, 20, 0.8); border: 1px solid rgba(255, 255, 255, 0.22); font-size: 15px; }
+    #touchControls { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
+    #touchControls .touch-item { pointer-events: auto; }
+    #joyBase { position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: calc(74px + env(safe-area-inset-bottom)); width: 126px; height: 126px; border-radius: 50%; background: rgba(12, 15, 20, 0.48); border: 1.5px solid rgba(255, 255, 255, 0.28); touch-action: none; user-select: none; backdrop-filter: blur(6px); }
+    #joyKnob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin-left: -26px; margin-top: -26px; border-radius: 50%; background: rgba(158, 203, 255, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
+    #actionPad { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: calc(74px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+    #actionPad button.ctrl[aria-pressed="true"] { background: rgba(46, 125, 50, 0.78); border-color: rgba(129, 199, 132, 0.8); }
+    #pickActions { position: fixed; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 14px; background: rgba(12, 15, 20, 0.82); border: 1px solid rgba(255, 255, 255, 0.18); pointer-events: auto; }
+    #pickLabel { max-width: 120px; font-size: 12px; color: #d7dde5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #chatBar { position: fixed; left: 50%; bottom: calc(68px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(92vw, 420px); display: flex; gap: 8px; padding: 8px; border-radius: 14px; background: rgba(12, 15, 20, 0.92); border: 1px solid rgba(255, 255, 255, 0.2); pointer-events: auto; z-index: 18; }
+    #chatInput { flex: 1; min-width: 0; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.5); color: #e8eaed; padding: 10px 12px; font-size: 15px; }
+    #controlToast { position: fixed; top: calc(54px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: 86vw; padding: 8px 14px; border-radius: 999px; background: rgba(12, 15, 20, 0.86); border: 1px solid rgba(255, 255, 255, 0.2); font-size: 12px; color: #e8eaed; z-index: 19; pointer-events: none; }
+    #bottombar { z-index: 17; }
   </style>
 </head>
 <body>
@@ -54,6 +66,27 @@
     <span class="spacer"></span>
     <button id="fsBtn" class="ctrl" type="button">Fullscreen</button>
   </div>
+
+  <div id="touchControls" hidden>
+    <div id="joyBase" class="touch-item" role="application" aria-label="Touch movement joystick"><div id="joyKnob"></div></div>
+    <div id="actionPad" class="touch-item">
+      <button id="runBtn" class="ctrl" type="button" aria-pressed="false">Run</button>
+      <button id="flyBtn" class="ctrl" type="button">Fly</button>
+      <button id="standBtn" class="ctrl" type="button">Stop</button>
+      <button id="inrealmBtn" class="ctrl" type="button" aria-pressed="false">InRealm</button>
+      <button id="chatBtn" class="ctrl" type="button" aria-expanded="false">Chat</button>
+    </div>
+    <div id="pickActions" hidden>
+      <span id="pickLabel"></span>
+      <button id="pickTouchBtn" class="ctrl" type="button">Touch</button>
+      <button id="pickSitBtn" class="ctrl" type="button">Sit</button>
+    </div>
+    <form id="chatBar" hidden>
+      <input id="chatInput" type="text" maxlength="1024" placeholder="Say something…" autocomplete="off" />
+      <button id="chatSend" class="ctrl" type="submit">Send</button>
+    </form>
+  </div>
+  <div id="controlToast" role="status" aria-live="polite" hidden></div>
 
   <div id="tapToPlay" class="overlay" role="button" tabindex="0">
     <span>Tap to play</span>
@@ -90,7 +123,22 @@
       fsBtn: document.getElementById("fsBtn"),
       topbar: document.getElementById("topbar"),
       bottombar: document.getElementById("bottombar"),
-      tapToPlay: document.getElementById("tapToPlay")
+      tapToPlay: document.getElementById("tapToPlay"),
+      touchControls: document.getElementById("touchControls"),
+      joyBase: document.getElementById("joyBase"),
+      joyKnob: document.getElementById("joyKnob"),
+      runBtn: document.getElementById("runBtn"),
+      flyBtn: document.getElementById("flyBtn"),
+      standBtn: document.getElementById("standBtn"),
+      inrealmBtn: document.getElementById("inrealmBtn"),
+      chatBtn: document.getElementById("chatBtn"),
+      pickActions: document.getElementById("pickActions"),
+      pickLabel: document.getElementById("pickLabel"),
+      pickTouchBtn: document.getElementById("pickTouchBtn"),
+      pickSitBtn: document.getElementById("pickSitBtn"),
+      chatBar: document.getElementById("chatBar"),
+      chatInput: document.getElementById("chatInput"),
+      controlToast: document.getElementById("controlToast")
     };
 
     var state = {
@@ -108,7 +156,17 @@
       heartbeatTimer: 0,
       helloWatchdog: 0,
       hideControlsTimer: 0,
-      lastPongAt: 0
+      lastPongAt: 0,
+      controlAllowed: false,
+      controlSeq: 0,
+      stick: { active: false, pointerId: null, x: 0, y: 0, timer: 0 },
+      runMode: false,
+      inrealmMode: false,
+      look: { active: false, pointerId: null, startX: 0, startY: 0, lastX: 0, lastY: 0, startT: 0, moved: false, lastSent: 0 },
+      lastPicked: null,
+      pickTimer: 0,
+      toastTimer: 0,
+      lastRateToast: 0
     };
 
     function apiBase() {
@@ -152,6 +210,59 @@
 
     function clearStoredSession() {
       try { sessionStorage.removeItem(STORAGE_KEY); } catch (_) { /* storage disabled */ }
+    }
+
+    function clampNumber(value, low, high) {
+      var n = Number(value);
+      if (!isFinite(n)) { return low; }
+      return n < low ? low : (n > high ? high : n);
+    }
+
+    function normalizeStick(dx, dy, radius) {
+      var r = Number(radius);
+      if (!isFinite(r) || r < 1) { return { x: 0, y: 0 }; }
+      var nx = clampNumber(dx / r, -1, 1);
+      var ny = clampNumber(-dy / r, -1, 1);
+      var mag = Math.sqrt(nx * nx + ny * ny);
+      if (mag > 1) { nx /= mag; ny /= mag; }
+      if (Math.sqrt(nx * nx + ny * ny) < 0.12) { return { x: 0, y: 0 }; }
+      return { x: Math.round(clampNumber(nx, -1, 1) * 1000) / 1000, y: Math.round(clampNumber(ny, -1, 1) * 1000) / 1000 };
+    }
+
+    function videoContentUV(rectW, rectH, videoW, videoH, offsetX, offsetY) {
+      if (!(rectW > 0) || !(rectH > 0)) { return null; }
+      var vw = videoW > 0 ? videoW : rectW;
+      var vh = videoH > 0 ? videoH : rectH;
+      var scale = Math.min(rectW / vw, rectH / vh);
+      var cw = vw * scale;
+      var ch = vh * scale;
+      var left = (rectW - cw) / 2;
+      var top = (rectH - ch) / 2;
+      var lx = offsetX - left;
+      var ly = offsetY - top;
+      if (lx < 0 || ly < 0 || lx > cw || ly > ch) { return null; }
+      var u = clampNumber(lx / cw, 0, 1);
+      var v = clampNumber(ly / ch, 0, 1);
+      return { u: Math.round(u * 10000) / 10000, v: Math.round(v * 10000) / 10000 };
+    }
+
+    function isTapGesture(startX, startY, startT, endX, endY, endT) {
+      var dt = Number(endT) - Number(startT);
+      if (!(dt >= 0) || dt > 350) { return false; }
+      var dx = Number(endX) - Number(startX);
+      var dy = Number(endY) - Number(startY);
+      return Math.sqrt(dx * dx + dy * dy) <= 10;
+    }
+
+    function cameraDeltaFromDrag(dx, dy) {
+      var yaw = clampNumber(dx * 0.004, -1, 1);
+      var pitch = clampNumber(dy * 0.004, -1, 1);
+      return {
+        delta_yaw: Math.round(yaw * 1000) / 1000,
+        delta_pitch: Math.round(pitch * 1000) / 1000,
+        delta_zoom: 0,
+        toggle_mouselook: false
+      };
     }
 
     function storeSession() {
@@ -255,6 +366,8 @@
       clearTimeout(state.reconnectTimer);
       clearInterval(state.heartbeatTimer);
       clearTimeout(state.helloWatchdog);
+      resetTouchInputs();
+      setControlAllowed(false);
       teardownPeer();
       if (state.ws) {
         try { state.ws.onclose = null; state.ws.close(1000, "client_done"); } catch (_) { /* ignore */ }
@@ -280,6 +393,7 @@
 
     function scheduleReconnect() {
       if (state.terminal) { return; }
+      resetTouchInputs();
       detachSocket();
       clearInterval(state.heartbeatTimer);
       clearTimeout(state.helloWatchdog);
@@ -306,6 +420,7 @@
       var payload = frame.payload;
       switch (frame.type) {
         case "hello_ok":
+          setControlAllowed(payload.allow_control === true);
           state.reconnectAttempt = 0;
           state.lastPongAt = Date.now();
           if (Array.isArray(payload.ice_servers) && payload.ice_servers.length) {
@@ -349,7 +464,23 @@
         case "pong":
           state.lastPongAt = Date.now();
           break;
+        case "control_state":
+          setControlAllowed(payload.allow_control === true);
+          break;
+        case "control_event":
+          handleControlEvent(payload);
+          break;
         case "error":
+          if (payload.code === "control_disabled") {
+            setControlAllowed(false);
+            showToast("Touch control disabled by stream owner");
+          } else if (payload.code === "control_rate_limited") {
+            var nowMs = Date.now();
+            if (nowMs - state.lastRateToast > 3000) {
+              state.lastRateToast = nowMs;
+              showToast("Too fast, slowing down input");
+            }
+          }
           break;
         default:
           break;
@@ -534,11 +665,230 @@
         credentialExpiresAt: expiresAt,
         sessionId: typeof body.session_id === "string" ? body.session_id : "",
         signalingUrl: body.signaling_url,
-        iceServers: Array.isArray(body.ice_servers) ? body.ice_servers : []
+        iceServers: Array.isArray(body.ice_servers) ? body.ice_servers : [],
+        allowControl: body.allow_control === true
       };
     }
 
+    function sendControl(command, args) {
+      if (!state.controlAllowed || state.terminal) { return false; }
+      state.controlSeq = (state.controlSeq + 1) % 2147483647;
+      return sendFrame({ type: "control", payload: { command: command, args: args, seq: state.controlSeq } });
+    }
+
+    function sendMove(x, y, standUp, fly) {
+      return sendControl("move", {
+        x: clampNumber(x, -1, 1),
+        y: clampNumber(y, -1, 1),
+        run: state.runMode === true,
+        fly: fly === true,
+        stand_up: standUp === true
+      });
+    }
+
+    function releaseStick() {
+      if (state.stick.timer) { clearInterval(state.stick.timer); state.stick.timer = 0; }
+      var wasActive = state.stick.active;
+      state.stick.active = false;
+      state.stick.pointerId = null;
+      state.stick.x = 0;
+      state.stick.y = 0;
+      el.joyKnob.style.transform = "translate(0px, 0px)";
+      if (wasActive) { sendMove(0, 0, false, false); }
+    }
+
+    function resetTouchInputs() {
+      releaseStick();
+      state.look.active = false;
+      state.look.pointerId = null;
+      state.look.moved = false;
+    }
+
+    function showToast(text) {
+      el.controlToast.textContent = String(text || "").slice(0, 160);
+      el.controlToast.hidden = false;
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(function () { el.controlToast.hidden = true; }, 3500);
+    }
+
+    function clearPickedObject() {
+      state.lastPicked = null;
+      clearTimeout(state.pickTimer);
+      el.pickActions.hidden = true;
+    }
+
+    function handleControlEvent(payload) {
+      if (payload.event_type === "pick_result" && payload.data && typeof payload.data === "object") {
+        var objectId = typeof payload.data.object_id === "string" ? payload.data.object_id : "";
+        if (!/^[A-Za-z0-9-]{1,64}$/.test(objectId)) { return; }
+        var name = typeof payload.data.name === "string" ? payload.data.name : "";
+        state.lastPicked = { object_id: objectId, name: name };
+        el.pickLabel.textContent = name || objectId.slice(0, 8);
+        el.pickActions.hidden = false;
+        clearTimeout(state.pickTimer);
+        state.pickTimer = setTimeout(clearPickedObject, 8000);
+      } else if (payload.event_type === "control_ack") {
+        // Acknowledgements are informational; rate/disabled errors arrive via error frames.
+      } else if (payload.event_type === "chat_event" && payload.data && typeof payload.data.text === "string") {
+        showToast(payload.data.text);
+      }
+    }
+
+    function setControlAllowed(allowed) {
+      var next = allowed === true && !state.terminal;
+      if (!next) { resetTouchInputs(); }
+      state.controlAllowed = next;
+      el.touchControls.hidden = !next;
+      el.video.style.touchAction = next ? "none" : "";
+      if (!next) {
+        state.runMode = false;
+        el.runBtn.setAttribute("aria-pressed", "false");
+        el.chatBar.hidden = true;
+        clearPickedObject();
+      }
+    }
+
+    function updateStickFromPointer(clientX, clientY) {
+      var rect = el.joyBase.getBoundingClientRect();
+      var cx = rect.left + rect.width / 2;
+      var cy = rect.top + rect.height / 2;
+      var radius = Math.max(24, rect.width / 2);
+      var rawX = clampNumber(clientX - cx, -radius, radius);
+      var rawY = clampNumber(clientY - cy, -radius, radius);
+      var norm = normalizeStick(rawX, rawY, radius);
+      state.stick.x = norm.x;
+      state.stick.y = norm.y;
+      el.joyKnob.style.transform = "translate(" + (norm.x * radius * 0.62) + "px, " + (-norm.y * radius * 0.62) + "px)";
+    }
+
+    function bindTouchControls() {
+      el.joyBase.addEventListener("pointerdown", function (event) {
+        if (!state.controlAllowed || state.stick.active) { return; }
+        event.preventDefault();
+        event.stopPropagation();
+        state.stick.active = true;
+        state.stick.pointerId = event.pointerId;
+        try { el.joyBase.setPointerCapture(event.pointerId); } catch (_) { /* ignore */ }
+        updateStickFromPointer(event.clientX, event.clientY);
+        sendMove(state.stick.x, state.stick.y, false, false);
+        clearInterval(state.stick.timer);
+        state.stick.timer = setInterval(function () {
+          if (state.stick.active && state.controlAllowed) { sendMove(state.stick.x, state.stick.y, false, false); }
+        }, 50);
+      });
+      el.joyBase.addEventListener("pointermove", function (event) {
+        if (!state.stick.active || event.pointerId !== state.stick.pointerId) { return; }
+        event.preventDefault();
+        updateStickFromPointer(event.clientX, event.clientY);
+      });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) {
+        el.joyBase.addEventListener(name, function (event) {
+          if (event.pointerId !== undefined && state.stick.pointerId !== null && event.pointerId !== state.stick.pointerId) { return; }
+          releaseStick();
+        });
+      });
+
+      el.video.addEventListener("pointerdown", function (event) {
+        if (!state.controlAllowed || state.look.active) { return; }
+        // Ignore taps when interacting with bottom bar or overlays above video.
+        if (event.target !== el.video) { return; }
+        event.preventDefault();
+        state.look.active = true;
+        state.look.pointerId = event.pointerId;
+        state.look.startX = state.look.lastX = event.clientX;
+        state.look.startY = state.look.lastY = event.clientY;
+        state.look.startT = Date.now();
+        state.look.moved = false;
+        state.look.lastSent = 0;
+        try { el.video.setPointerCapture(event.pointerId); } catch (_) { /* ignore */ }
+      });
+      el.video.addEventListener("pointermove", function (event) {
+        if (!state.controlAllowed || !state.look.active || event.pointerId !== state.look.pointerId) { return; }
+        var dxTotal = event.clientX - state.look.startX;
+        var dyTotal = event.clientY - state.look.startY;
+        if (Math.sqrt(dxTotal * dxTotal + dyTotal * dyTotal) > 10) { state.look.moved = true; }
+        var nowMs = Date.now();
+        if (nowMs - state.look.lastSent >= 50) {
+          var c = cameraDeltaFromDrag(event.clientX - state.look.lastX, event.clientY - state.look.lastY);
+          state.look.lastX = event.clientX;
+          state.look.lastY = event.clientY;
+          state.look.lastSent = nowMs;
+          if (c.delta_yaw !== 0 || c.delta_pitch !== 0) { sendControl("camera", c); }
+        }
+      });
+      function finishLook(event) {
+        if (!state.look.active || event.pointerId !== state.look.pointerId) { return; }
+        var wasTap = !state.look.moved && isTapGesture(
+          state.look.startX, state.look.startY, state.look.startT, event.clientX, event.clientY, Date.now()
+        );
+        var endX = event.clientX;
+        var endY = event.clientY;
+        state.look.active = false;
+        state.look.pointerId = null;
+        if (!wasTap || !state.controlAllowed) { return; }
+        var rect = el.video.getBoundingClientRect();
+        var uv = videoContentUV(rect.width, rect.height, el.video.videoWidth, el.video.videoHeight,
+          endX - rect.left, endY - rect.top);
+        if (uv) { sendControl("tap_pick", { u: uv.u, v: uv.v }); }
+      }
+      el.video.addEventListener("pointerup", finishLook);
+      el.video.addEventListener("pointercancel", function (event) {
+        if (state.look.active && event.pointerId === state.look.pointerId) {
+          state.look.active = false;
+          state.look.pointerId = null;
+        }
+      });
+
+      el.runBtn.addEventListener("click", function () {
+        state.runMode = !state.runMode;
+        el.runBtn.setAttribute("aria-pressed", state.runMode ? "true" : "false");
+      });
+      el.flyBtn.addEventListener("click", function () {
+        // Ask viewer to enter flight once; subsequent stick moves never force landing.
+        sendMove(0, 0, false, true);
+        showToast("Fly command sent");
+      });
+      el.standBtn.addEventListener("click", function () {
+        releaseStick();
+        sendMove(0, 0, true, false);
+      });
+      el.inrealmBtn.addEventListener("click", function () {
+        state.inrealmMode = !state.inrealmMode;
+        el.inrealmBtn.setAttribute("aria-pressed", state.inrealmMode ? "true" : "false");
+        sendControl("toggle_inrealm", { enabled: state.inrealmMode });
+      });
+      el.pickTouchBtn.addEventListener("click", function () {
+        if (state.lastPicked) {
+          sendControl("object_action", { object_id: state.lastPicked.object_id, action: "touch" });
+          clearPickedObject();
+        }
+      });
+      el.pickSitBtn.addEventListener("click", function () {
+        if (state.lastPicked) {
+          sendControl("object_action", { object_id: state.lastPicked.object_id, action: "sit" });
+          clearPickedObject();
+        }
+      });
+      el.chatBtn.addEventListener("click", function () {
+        el.chatBar.hidden = !el.chatBar.hidden;
+        el.chatBtn.setAttribute("aria-expanded", el.chatBar.hidden ? "false" : "true");
+        if (!el.chatBar.hidden) { el.chatInput.focus(); }
+      });
+      el.chatBar.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var text = el.chatInput.value.trim();
+        if (!text || !state.controlAllowed) { return; }
+        if (sendControl("send_chat", { channel: "0", target_id: "", text: text })) {
+          el.chatInput.value = "";
+          el.chatBar.hidden = true;
+          el.chatBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+      window.addEventListener("pagehide", function () { releaseStick(); });
+    }
+
     function bindControls() {
+      bindTouchControls();
       el.muteBtn.addEventListener("click", function () {
         el.video.muted = !el.video.muted;
         el.muteBtn.textContent = el.video.muted ? "Unmute" : "Mute";
@@ -598,6 +948,7 @@
         state.sessionId = stored.sessionId || "";
         state.signalingUrl = stored.signalingUrl;
         state.iceServers = Array.isArray(stored.iceServers) ? stored.iceServers : [];
+        setControlAllowed(false);
         openSignaling();
         return;
       }
@@ -615,6 +966,7 @@
       state.sessionId = session.sessionId;
       state.signalingUrl = session.signalingUrl;
       state.iceServers = session.iceServers;
+      setControlAllowed(session.allowControl === true);
       storeSession();
       openSignaling();
     }

@@ -285,3 +285,11 @@ application `ping` (any frame refreshes presence).
 10. With Redis configured, a publisher connected to worker A and a watcher
     connected to worker B complete `watcher_joined`, offer/answer/ICE relay,
     `revoke-viewers` and `close` across workers without echoing bus events.
+
+
+## Mobile touch controls on `/watch` (task A phase 4)
+
+- Rendered only when the server enables control: `redeem.allow_control` initially and `hello_ok.allow_control` on every (re)connect (authoritative). Server `control_state` and `control_disabled` error frames can turn controls off live, which also releases any held joystick state locally.
+- Control frames reuse the authenticated watcher WebSocket: `{v:1, type:"control", payload:{command, args, seq}}`. Commands sent by the UI: `move` (joystick, 20 Hz while held with release `{x:0,y:0}` on up/cancel/pagehide, Run toggle), `camera` (drag on video, 20 Hz throttled), `tap_pick` (`{u,v}` mapped into the `object-fit:contain` video content rectangle; taps in black letterbox bars are ignored; tap = movement <=10px and duration <=350ms), `object_action` (`touch`/`sit` only on a `pick_result` returned by the Viewer; remote `pay` is never offered), `send_chat` (local channel `"0"`), `toggle_inrealm`.
+- Feedback: incoming `control_event` frames (`event_type` `pick_result` / `chat_event` / `control_ack`) update an action bar or toast. Generic `error` codes `control_disabled` and `control_rate_limited` are handled without closing the video connection.
+- Frontend never sends Owner API keys, publisher tokens or provisioning secrets; control authorization and rate limiting remain enforced by the Gateway.
