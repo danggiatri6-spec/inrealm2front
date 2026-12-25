@@ -69,7 +69,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn("function loadSceneAvatarGrants()", html)
         self.assertIn("function grantSceneAvatarAccess()", html)
         self.assertIn("function revokeSceneAvatarAccess(sceneId, avatarUuid)", html)
-        self.assertIn("one Avatar may be granted access to multiple scenes", html)
+        self.assertIn("One Avatar may be granted access to multiple scenes", html)
 
     def test_waiting_overlay_is_hidden_after_media_connects(self):
         html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
