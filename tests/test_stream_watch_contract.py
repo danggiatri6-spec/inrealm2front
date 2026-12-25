@@ -32,6 +32,15 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('send("answer"', script)
         self.assertIn('send("ice"', script)
 
+    def test_waiting_overlay_is_hidden_after_media_connects(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn(".overlay {", html)
+        self.assertIn("display:none", html)
+        self.assertIn(".overlay.visible { display:grid; }", html)
+        self.assertIn('waiting.classList.remove("visible")', script)
+        self.assertIn('waiting.classList.add("visible")', script)
+
 
 if __name__ == "__main__":
     unittest.main()
