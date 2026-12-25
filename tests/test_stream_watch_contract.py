@@ -1,0 +1,37 @@
+import pathlib
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class MobileStreamWatchPageContractTests(unittest.TestCase):
+    def test_watch_page_is_present_and_uses_fragment_ticket(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('src="../config.js"', html)
+        self.assertIn('new URLSearchParams(location.hash.slice(1))', script)
+        self.assertIn('params.get("t")', script)
+        self.assertIn('history.replaceState', script)
+
+    def test_watch_page_redeems_ticket_and_never_uses_privileged_owner_key(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn("/api/v1/stream/tickets/", script)
+        self.assertIn("/redeem", script)
+        self.assertIn('credentials: "omit"', script)
+        self.assertNotIn("localStorage", script)
+        self.assertNotIn("X-API-Key", script)
+        self.assertNotIn("X-InRealm-Stream-Publisher", script)
+
+    def test_signaling_origin_is_pinned_and_media_is_receive_only(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn("trustedSignalingUrl", script)
+        self.assertIn("new RTCPeerConnection({ iceServers })", script)
+        self.assertIn('{ direction: "recvonly" }', script)
+        self.assertIn('send("hello", { role: "watcher", credential: viewCredential })', script)
+        self.assertIn('send("answer"', script)
+        self.assertIn('send("ice"', script)
+
+
+if __name__ == "__main__":
+    unittest.main()
