@@ -377,24 +377,26 @@ if (standButton) standButton.addEventListener("click", () => {
 let cameraGesture = null;
 video.addEventListener("pointerdown", (event) => {
   if (!controlAllowed || event.target !== video) return;
-  cameraGesture = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false };
+  cameraGesture = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, lastSentAt: 0, moved: false };
   video.setPointerCapture(event.pointerId);
 });
 video.addEventListener("pointermove", (event) => {
   if (!cameraGesture || event.pointerId !== cameraGesture.id) return;
   const rect = video.getBoundingClientRect();
-  const dx = event.clientX - cameraGesture.lastX;
-  const dy = event.clientY - cameraGesture.lastY;
   if (Math.hypot(event.clientX - cameraGesture.x, event.clientY - cameraGesture.y) > 8) cameraGesture.moved = true;
-  if (cameraGesture.moved) {
+  const now = performance.now();
+  if (cameraGesture.moved && now - cameraGesture.lastSentAt >= 50) {
+    const dx = event.clientX - cameraGesture.lastX;
+    const dy = event.clientY - cameraGesture.lastY;
     sendControl("camera", {
       delta_yaw: Math.max(-1, Math.min(1, -dx / Math.max(1, rect.width) * 4)),
       delta_pitch: Math.max(-1, Math.min(1, dy / Math.max(1, rect.height) * 4)),
       delta_zoom: 0, toggle_mouselook: false
     });
+    cameraGesture.lastX = event.clientX;
+    cameraGesture.lastY = event.clientY;
+    cameraGesture.lastSentAt = now;
   }
-  cameraGesture.lastX = event.clientX;
-  cameraGesture.lastY = event.clientY;
 });
 const finishCameraGesture = (event) => {
   if (!cameraGesture || event.pointerId !== cameraGesture.id) return;
