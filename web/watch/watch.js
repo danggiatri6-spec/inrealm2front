@@ -7,6 +7,11 @@ const errorBox = $("error");
 const errorText = $("errorText");
 const playButton = $("play");
 const audioButton = $("audio");
+const touchControls = $("touchControls");
+const joystick = $("joystick");
+const runButton = $("run");
+const flyButton = $("fly");
+const standButton = $("stand");
 
 const config = window.INREALM_CONFIG || {};
 const rawApiBase = String(config.apiBaseUrl || "").trim();
@@ -75,11 +80,64 @@ let reconnectDelay = 500;
 let terminal = false;
 let remoteDescriptionReady = false;
 let pendingCandidates = [];
+let controlAllowed = false;
+let controlSeq = 0;
+let moveTimer = null;
+let movePointer = null;
+let moveVector = { x: 0, y: 0 };
+let moveRun = false;
+let moveFly = false;
 
 function send(type, payload = {}) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return false;
   socket.send(JSON.stringify({ v: 1, type, payload }));
   return true;
+}
+
+function sendControl(command, args) {
+  if (!controlAllowed || !socket || socket.readyState !== WebSocket.OPEN) return false;
+  return send("control", { command, args, seq: ++controlSeq });
+}
+
+function setControlAllowed(allowed) {
+  controlAllowed = Boolean(allowed);
+  if (touchControls) touchControls.classList.toggle("visible", controlAllowed);
+  document.body.classList.toggle("control-enabled", controlAllowed);
+  if (!controlAllowed) stopMove(true);
+}
+
+function emitMove() {
+  sendControl("move", {
+    x: moveVector.x, y: moveVector.y,
+    run: moveRun, fly: moveFly, stand_up: false
+  });
+}
+
+function stopMove(sendNeutral = false) {
+  if (moveTimer !== null) {
+    clearInterval(moveTimer);
+    moveTimer = null;
+  }
+  movePointer = null;
+  moveVector = { x: 0, y: 0 };
+  if (joystick) joystick.style.setProperty("--stick-x", "0px");
+  if (joystick) joystick.style.setProperty("--stick-y", "0px");
+  if (sendNeutral && controlAllowed) emitMove();
+}
+
+function updateJoystick(event) {
+  if (!movePointer || event.pointerId !== movePointer.id) return;
+  const rect = joystick.getBoundingClientRect();
+  const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.34);
+  const dx = event.clientX - movePointer.cx;
+  const dy = event.clientY - movePointer.cy;
+  const length = Math.hypot(dx, dy);
+  const scale = length > radius ? radius / length : 1;
+  const x = dx * scale;
+  const y = dy * scale;
+  moveVector = { x: Math.max(-1, Math.min(1, x / radius)), y: Math.max(-1, Math.min(1, -y / radius)) };
+  joystick.style.setProperty("--stick-x", x + "px");
+  joystick.style.setProperty("--stick-y", y + "px");
 }
 
 function closePeer() {
@@ -199,7 +257,7 @@ function connectSignal() {
         case "ice":
           await addRemoteCandidate(payload.candidate ?? null);
           break;
-        case "publisher_left":
+        case "control_state":\n          setControlAllowed(Boolean(payload.allow_control));\n          break;\n        case "publisher_left":
           closePeer();
           setStatus("Publisher reconnecting…");
           setWaiting("The desktop publisher disconnected. Waiting for it to reconnect…");
@@ -280,7 +338,78 @@ async function start() {
   connectSignal();
 }
 
-audioButton.addEventListener("click", async () => {
+
+if (joystick) {
+  joystick.addEventListener("pointerdown", (event) => {
+    if (!controlAllowed) return;
+    event.preventDefault();
+    const rect = joystick.getBoundingClientRect();
+    movePointer = { id: event.pointerId, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 };
+    joystick.setPointerCapture(event.pointerId);
+    updateJoystick(event);
+    if (moveTimer === null) moveTimer = setInterval(emitMove, 100);
+    emitMove();
+  });
+  joystick.addEventListener("pointermove", updateJoystick);
+  const releaseMove = (event) => {
+    if (!movePointer || event.pointerId !== movePointer.id) return;
+    stopMove(true);
+  };
+  joystick.addEventListener("pointerup", releaseMove);
+  joystick.addEventListener("pointercancel", releaseMove);
+  joystick.addEventListener("lostpointercapture", () => stopMove(true));
+}
+if (runButton) runButton.addEventListener("click", () => {
+  if (!controlAllowed) return;
+  moveRun = !moveRun;
+  runButton.classList.toggle("active", moveRun);
+  emitMove();
+});
+if (flyButton) flyButton.addEventListener("click", () => {
+  if (!controlAllowed) return;
+  moveFly = !moveFly;
+  flyButton.classList.toggle("active", moveFly);
+  emitMove();
+});
+if (standButton) standButton.addEventListener("click", () => {
+  if (controlAllowed) sendControl("move", { x: 0, y: 0, run: false, fly: false, stand_up: true });
+});
+let cameraGesture = null;
+video.addEventListener("pointerdown", (event) => {
+  if (!controlAllowed || event.target !== video) return;
+  cameraGesture = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false };
+  video.setPointerCapture(event.pointerId);
+});
+video.addEventListener("pointermove", (event) => {
+  if (!cameraGesture || event.pointerId !== cameraGesture.id) return;
+  const rect = video.getBoundingClientRect();
+  const dx = event.clientX - cameraGesture.lastX;
+  const dy = event.clientY - cameraGesture.lastY;
+  if (Math.hypot(event.clientX - cameraGesture.x, event.clientY - cameraGesture.y) > 8) cameraGesture.moved = true;
+  if (cameraGesture.moved) {
+    sendControl("camera", {
+      delta_yaw: Math.max(-1, Math.min(1, -dx / Math.max(1, rect.width) * 4)),
+      delta_pitch: Math.max(-1, Math.min(1, dy / Math.max(1, rect.height) * 4)),
+      delta_zoom: 0, toggle_mouselook: false
+    });
+  }
+  cameraGesture.lastX = event.clientX;
+  cameraGesture.lastY = event.clientY;
+});
+const finishCameraGesture = (event) => {
+  if (!cameraGesture || event.pointerId !== cameraGesture.id) return;
+  if (!cameraGesture.moved && controlAllowed) {
+    const rect = video.getBoundingClientRect();
+    sendControl("tap_pick", {
+      u: Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width))),
+      v: Math.max(0, Math.min(1, (event.clientY - rect.top) / Math.max(1, rect.height)))
+    });
+  }
+  cameraGesture = null;
+};
+video.addEventListener("pointerup", finishCameraGesture);
+video.addEventListener("pointercancel", () => { cameraGesture = null; });
+\naudioButton.addEventListener("click", async () => {
   video.muted = !video.muted;
   audioButton.textContent = video.muted ? "Unmute" : "Mute";
   if (!video.muted) {
