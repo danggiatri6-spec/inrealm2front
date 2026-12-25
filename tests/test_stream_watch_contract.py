@@ -32,6 +32,21 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('send("answer"', script)
         self.assertIn('send("ice"', script)
 
+    def test_mobile_controls_are_opt_in_and_use_allowlisted_commands(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('id="touchControls"', html)
+        self.assertIn('id="joystick"', html)
+        self.assertIn('id="run"', html)
+        self.assertIn('id="fly"', html)
+        self.assertIn('setControlAllowed(Boolean(data.allow_control))', script)
+        self.assertIn('case "control_state"', script)
+        self.assertIn('sendControl("move"', script)
+        self.assertIn('sendControl("camera"', script)
+        self.assertIn('sendControl("tap_pick"', script)
+        self.assertIn('stopMove(true)', script)
+        self.assertIn('control-enabled', script)
+
     def test_waiting_overlay_is_hidden_after_media_connects(self):
         html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
