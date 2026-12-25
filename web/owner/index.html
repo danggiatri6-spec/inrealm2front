@@ -623,9 +623,9 @@
   <div id="loginGate" style="position:fixed;inset:0;z-index:2000;background:rgba(11,13,16,0.92);display:flex;align-items:center;justify-content:center;padding:16px;">
     <div style="width:100%;max-width:380px;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px;">
       <h2 style="margin:0 0 6px;font-size:1.2rem;">登录 InRealm2 管理控制台</h2>
-      <p style="margin:0 0 16px;font-size:0.84rem;color:var(--muted);">请输入以 <code>irk_</code> 开头的专属管理员密钥（生产环境不接受静态 <code>INREALM_OWNER_API_KEY</code>），验证通过后即可查看并管理所有场景。</p>
+      <p style="margin:0 0 16px;font-size:0.84rem;color:var(--muted);">请输入 Render 环境变量中的 <code>INREALM_OWNER_API_KEY</code>（或 <code>irk_</code> 专属密钥），验证通过后即可查看并管理所有场景。</p>
       <label>管理员密钥</label>
-      <input id="gateKeyInput" type="password" placeholder="粘贴 irk_... 密钥" onkeydown="if(event.key==='Enter') loginOwnerConsole()" />
+      <input id="gateKeyInput" type="password" placeholder="粘贴 INREALM_OWNER_API_KEY 或 irk_..." onkeydown="if(event.key==='Enter') loginOwnerConsole()" />
       <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
         <input id="gateRemember" type="checkbox" checked style="width:auto;margin:0;" />
         <span>记住登录状态（仅存本机浏览器）</span>
