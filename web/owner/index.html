@@ -325,6 +325,12 @@
         </p>
         <a class="btn" href="https://inrealm.cc" target="_blank" rel="noopener noreferrer"
            style="display:inline-block;text-decoration:none;">打开 Imago 场景编辑器 ↗</a>
+        <button class="btn sec" type="button" onclick="connectImagoScenes()">连接 Imago 账号并刷新场景</button>
+        <div id="imagoBridgeStatus" class="subtitle" style="margin-top:10px;">使用已登录的 Imago 账号连接；Creator 只能查看自己的导入场景，Admin 可查看所有 Imago 导入场景。</div>
+        <table>
+          <thead><tr><th>Scene</th><th>State</th><th>Revision</th><th>Visibility</th><th>Source</th></tr></thead>
+          <tbody id="imagoScenesTableBody"><tr><td colspan="5" class="mono">尚未连接 Imago。</td></tr></tbody>
+        </table>
       </div>
       <div class="grid-2">
         <div class="card">
@@ -701,6 +707,49 @@
       return data;
     }
 
+
+    async function connectImagoScenes() {
+      const status = document.getElementById('imagoBridgeStatus');
+      const body = document.getElementById('imagoScenesTableBody');
+      const imagoApi = (window.INREALM_CONFIG?.imagoApiBaseUrl || 'https://api.inrealm.cc').replace(/\/$/, '');
+      status.textContent = '正在验证 Imago 登录并读取场景…';
+      body.innerHTML = '<tr><td colspan="5" class="mono">Loading…</td></tr>';
+      try {
+        const tokenResponse = await fetch(imagoApi + '/api/inrealm/scene-list-token', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { Accept: 'application/json' },
+        });
+        if (!tokenResponse.ok) {
+          const payload = await tokenResponse.json().catch(() => ({}));
+          throw new Error(payload.error || payload.message || payload.detail || ('Imago API HTTP ' + tokenResponse.status));
+        }
+        const tokenPayload = await tokenResponse.json();
+        if (!tokenPayload.token) throw new Error('Imago API did not return a scene-list token.');
+        const response = await fetch(baseUrl() + '/api/v1/integrations/imago/scenes', {
+          method: 'GET',
+          headers: { Authorization: 'Bearer ' + tokenPayload.token, Accept: 'application/json' },
+        });
+        if (!response.ok) {
+          const payload = await response.json().catch(() => ({}));
+          throw new Error(payload.detail || payload.error || ('InRealm API HTTP ' + response.status));
+        }
+        const result = await response.json();
+        const scenes = Array.isArray(result.scenes) ? result.scenes : [];
+        body.innerHTML = scenes.length ? scenes.map(scene => `
+          <tr>
+            <td><strong>${esc(scene.title)}</strong><div class="mono">${esc(scene.id)}</div></td>
+            <td><span class="badge ${scene.status === 'published' ? 'ok' : 'warn'}">${esc(scene.status)}</span></td>
+            <td>${esc(scene.currentRevision)}</td>
+            <td>${esc(scene.visibility)}</td>
+            <td class="mono">${esc(scene.sourceSceneId)}</td>
+          </tr>`).join('') : '<tr><td colspan="5" class="mono">当前 Imago 账号还没有保存过场景。</td></tr>';
+        status.textContent = '已连接 Imago · ' + scenes.length + ' 个场景 · 只读同步，不会触发部署。';
+      } catch (error) {
+        body.innerHTML = '<tr><td colspan="5" class="mono">无法读取 Imago 场景。</td></tr>';
+        status.textContent = '连接失败：' + (error instanceof Error ? error.message : String(error));
+      }
+    }
 
     async function loadParcelAccess() {
       const parcel = document.getElementById('parcelAclUuid').value.trim();
