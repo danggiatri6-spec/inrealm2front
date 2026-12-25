@@ -335,6 +335,7 @@ async function start() {
   viewCredential = data.view_credential;
   signalingUrl = trustedSignalingUrl(data.signaling_url);
   iceServers = data.ice_servers;
+  setControlAllowed(Boolean(data.allow_control));
   connectSignal();
 }
 
