@@ -48,6 +48,17 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('stopMove(true)', script)
         self.assertIn('control-enabled', script)
 
+    def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
+        html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
+        self.assertIn('data-page="region-owners"', html)
+        self.assertIn('id="regionOwnerProvisioningKey"', html)
+        self.assertIn("X-InRealm-Provisioning-Key", html)
+        self.assertIn("/api/v1/admin/owners/region-owner-grants", html)
+        self.assertIn("function createRegionOwnerGrant()", html)
+        self.assertIn("function revokeRegionOwnerGrant()", html)
+        self.assertIn("exact SL Region name/corner", html)
+        self.assertIn("does not use the regular Owner API key", html)
+
     def test_waiting_overlay_is_hidden_after_media_connects(self):
         html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
