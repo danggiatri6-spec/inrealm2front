@@ -571,19 +571,37 @@
 
     <section id="page-scene-users" class="page">
       <div class="card">
-        <h2>Scene 白名单用户（数据库管理）</h2>
-        <p class="subtitle">登记在这里的 SL Avatar 名称会自动写入数据库，立即可在 Viewer 中使用并点击「Rez Scene」。不区分大小写，自动忽略末尾的 Resident。</p>
+        <h2>Scene 用户与 L$/周 自动扣费（数据库管理）</h2>
+        <p class="subtitle">设置每个场景的每周价格（L$/周/Scene）、用户同时开启的 Scene 数量和已付余额（L$），系统按「单价 × 并发数」每周自动扣费。</p>
         <div class="grid-3">
           <div>
             <label>SL Avatar 名称</label>
-            <input id="sceneUserAvatarInput" placeholder="例如：fashiona" onkeydown="if(event.key==='Enter') addSceneUser()" />
+            <input id="sceneUserAvatarInput" placeholder="例如：fashiona" />
+          </div>
+          <div>
+            <label>单价（L$/周/Scene）</label>
+            <input id="sceneUserPriceInput" type="number" min="0" value="65" />
+          </div>
+          <div>
+            <label>同时开启 Scene 数</label>
+            <input id="sceneUserCountInput" type="number" min="1" value="1" />
+          </div>
+        </div>
+        <div class="grid-3" style="margin-top:8px;">
+          <div>
+            <label>已付余额（L$）</label>
+            <input id="sceneUserBalanceInput" type="number" value="0" />
           </div>
           <div>
             <label>备注（可选）</label>
-            <input id="sceneUserLabelInput" placeholder="例如：测试用户" onkeydown="if(event.key==='Enter') addSceneUser()" />
+            <input id="sceneUserLabelInput" placeholder="例如：首月包月用户" />
           </div>
-          <div style="display:flex;align-items:flex-end;gap:8px;">
-            <button class="btn" style="width:100%;" onclick="addSceneUser()">添加到数据库</button>
+          <div style="display:flex;align-items:flex-end;gap:10px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;cursor:pointer;white-space:nowrap;">
+              <input id="sceneUserAutoBillInput" type="checkbox" checked style="width:auto;margin:0;" />
+              <span>自动扣费</span>
+            </label>
+            <button class="btn" style="flex:1;" onclick="addSceneUser()">保存用户</button>
           </div>
         </div>
         <div style="margin-top:16px;overflow-x:auto;">
@@ -591,19 +609,23 @@
             <thead>
               <tr>
                 <th>Avatar 名称</th>
-                <th>备注</th>
-                <th>来源</th>
-                <th>登记时间</th>
-                <th style="width:100px;">操作</th>
+                <th>单价 (L$/周/Scene)</th>
+                <th>并发 Scene</th>
+                <th>每周应扣</th>
+                <th>已付余额</th>
+                <th>状态</th>
+                <th>上次扣费</th>
+                <th style="width:190px;">操作</th>
               </tr>
             </thead>
             <tbody id="sceneUsersTableBody">
-              <tr><td colspan="5" style="color:var(--muted);">点击「连接并同步」或「刷新」加载列表。</td></tr>
+              <tr><td colspan="8" style="color:var(--muted);">点击「连接并同步」或「刷新列表」加载。</td></tr>
             </tbody>
           </table>
         </div>
-        <div style="margin-top:12px;display:flex;gap:8px;align-items:center;">
+        <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <button class="btn sec" onclick="loadSceneUsers()">刷新列表</button>
+          <button class="btn" onclick="runSceneUserBilling()">执行到期自动扣费</button>
           <span id="sceneUsersEnvHint" class="subtitle" style="margin:0;"></span>
         </div>
       </div>
@@ -779,6 +801,12 @@
     }
 
 
+    function billingStatusBadge(status) {
+      if (status === 'overdue') return '<span style="color:#f87171;font-weight:600;">欠费</span>';
+      if (status === 'low_balance') return '<span style="color:#fbbf24;font-weight:600;">余额不足</span>';
+      return '<span style="color:#34d399;font-weight:600;">正常</span>';
+    }
+
     async function loadSceneUsers(silent = false) {
       const tbody = document.getElementById('sceneUsersTableBody');
       const envHint = document.getElementById('sceneUsersEnvHint');
@@ -786,17 +814,25 @@
       try {
         const data = await api('/api/v1/inrealm/owner/scene-users', { headers: authHeaders(false) });
         const users = data.users || [];
+        state.sceneUsers = users;
         const envUsers = data.env_users || [];
         if (users.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">数据库暂无已登记的 Scene 用户。</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);">数据库暂无已登记的 Scene 用户。</td></tr>';
         } else {
           tbody.innerHTML = users.map(u => `
             <tr>
-              <td class="mono">${esc(u.avatar_name)}</td>
-              <td>${esc(u.label || '—')}</td>
-              <td>数据库</td>
-              <td class="mono">${esc((u.created_at || '').slice(0, 19).replace('T', ' '))}</td>
-              <td><button class="btn danger" style="padding:4px 10px;font-size:0.78rem;" onclick="removeSceneUser('${esc(u.avatar_name)}')">移除</button></td>
+              <td class="mono">${esc(u.avatar_name)}${u.label ? `<div style="font-size:0.75rem;color:var(--muted);">${esc(u.label)}</div>` : ''}</td>
+              <td class="mono">L$${esc(u.price_linden_per_week_scene)}</td>
+              <td class="mono">${esc(u.max_concurrent_scenes)}</td>
+              <td class="mono">L$${esc(u.weekly_cost_linden)}/周</td>
+              <td class="mono">L$${esc(u.paid_balance_linden)}</td>
+              <td>${billingStatusBadge(u.billing_status)}${u.auto_bill_enabled ? '' : '<div style="font-size:0.72rem;color:var(--muted);">已暂停扣费</div>'}</td>
+              <td class="mono">${u.last_billed_at ? esc(u.last_billed_at.slice(0, 10)) : '未扣费'}</td>
+              <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn sec" style="padding:4px 8px;font-size:0.76rem;" onclick="topupSceneUser('${esc(u.avatar_name)}')">充值</button>
+                <button class="btn sec" style="padding:4px 8px;font-size:0.76rem;" onclick="editSceneUser('${esc(u.avatar_name)}')">编辑</button>
+                <button class="btn danger" style="padding:4px 8px;font-size:0.76rem;" onclick="removeSceneUser('${esc(u.avatar_name)}')">移除</button>
+              </td>
             </tr>
           `).join('');
         }
@@ -809,21 +845,73 @@
       }
     }
 
+    function editSceneUser(avatarName) {
+      const u = (state.sceneUsers || []).find(x => x.avatar_name === avatarName);
+      if (!u) return;
+      document.getElementById('sceneUserAvatarInput').value = u.avatar_name;
+      document.getElementById('sceneUserPriceInput').value = u.price_linden_per_week_scene;
+      document.getElementById('sceneUserCountInput').value = u.max_concurrent_scenes;
+      document.getElementById('sceneUserBalanceInput').value = u.paid_balance_linden;
+      document.getElementById('sceneUserLabelInput').value = u.label || '';
+      document.getElementById('sceneUserAutoBillInput').checked = Boolean(u.auto_bill_enabled);
+      toast(`已载入 ${u.avatar_name}，修改后点击「保存用户」`);
+    }
+
     async function addSceneUser() {
-      const nameInput = document.getElementById('sceneUserAvatarInput');
-      const labelInput = document.getElementById('sceneUserLabelInput');
-      const avatarName = (nameInput?.value || '').trim();
-      const label = (labelInput?.value || '').trim();
+      const avatarName = (document.getElementById('sceneUserAvatarInput')?.value || '').trim();
+      const price = parseInt(document.getElementById('sceneUserPriceInput')?.value || '65', 10);
+      const count = parseInt(document.getElementById('sceneUserCountInput')?.value || '1', 10);
+      const balance = parseInt(document.getElementById('sceneUserBalanceInput')?.value || '0', 10);
+      const label = (document.getElementById('sceneUserLabelInput')?.value || '').trim();
+      const autoBill = Boolean(document.getElementById('sceneUserAutoBillInput')?.checked);
       if (!avatarName) return toast('请输入 SL Avatar 名称');
       try {
         const res = await api('/api/v1/inrealm/owner/scene-users', {
           method: 'POST',
           headers: authHeaders(),
-          body: JSON.stringify({ avatar_name: avatarName, label }),
+          body: JSON.stringify({
+            avatar_name: avatarName,
+            label,
+            price_linden_per_week_scene: Math.max(0, Number.isFinite(price) ? price : 65),
+            max_concurrent_scenes: Math.max(1, Number.isFinite(count) ? count : 1),
+            paid_balance_linden: Number.isFinite(balance) ? balance : 0,
+            auto_bill_enabled: autoBill,
+          }),
         });
-        if (nameInput) nameInput.value = '';
-        if (labelInput) labelInput.value = '';
-        toast(`已登记 Scene 用户：${res.avatar_name}`);
+        document.getElementById('sceneUserAvatarInput').value = '';
+        document.getElementById('sceneUserLabelInput').value = '';
+        toast(`已保存 ${res.avatar_name}（每周应扣 L$${res.weekly_cost_linden}，余额 L$${res.paid_balance_linden}）`);
+        await loadSceneUsers(true);
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function topupSceneUser(avatarName) {
+      const raw = prompt(`为「${avatarName}」记录付款 / 充值（L$）：`, '260');
+      if (raw === null) return;
+      const amount = parseInt(raw.trim(), 10);
+      if (!Number.isFinite(amount) || amount <= 0) return toast('请输入大于 0 的 L$ 金额');
+      try {
+        const res = await api(`/api/v1/inrealm/owner/scene-users/${encodeURIComponent(avatarName)}/topup`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ amount_linden: amount }),
+        });
+        toast(`已为 ${res.avatar_name} 充值 L$${amount}，当前余额 L$${res.paid_balance_linden}`);
+        await loadSceneUsers(true);
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function runSceneUserBilling() {
+      try {
+        const res = await api('/api/v1/inrealm/owner/scene-users/run-billing', {
+          method: 'POST',
+          headers: authHeaders(),
+        });
+        toast(`扣费完成：处理 ${res.charged_count} 位到期用户，共扣 L$${res.total_charged_linden}`);
         await loadSceneUsers(true);
       } catch (err) {
         toast(err.message);
