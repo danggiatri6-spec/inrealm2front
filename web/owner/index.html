@@ -173,6 +173,7 @@
       <button data-page="gateways">5. Gateways &amp; Regions</button>
       <button data-page="deployments">6. SL Deployments</button>
       <button data-page="parcel-access">7. Parcel Build Access</button>
+      <button data-page="region-owners">8. Region Owner Grants</button>
     </nav>
     <div class="auth-box">
       <label>Cloud API Base</label>
@@ -561,6 +562,27 @@
       </div>
     </section>
 
+    <!-- PAGE 8: REGION OWNER GRANTS (platform provisioning only) -->
+    <section id="page-region-owners" class="page">
+      <div class="card">
+        <h2>Region Owner Authorization</h2>
+        <p class="subtitle">Grant/revoke a Region Owner role for one SL avatar and one exact SL Region name/corner. This is a platform-admin provisioning action; it does not use the regular Owner API key.</p>
+        <label>Platform Provisioning Key (used only for this request)</label>
+        <input id="regionOwnerProvisioningKey" type="password" autocomplete="off" placeholder="X-InRealm-Provisioning-Key" />
+        <label>SL Avatar UUID</label>
+        <input id="regionOwnerAvatarUuid" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+        <label>SL Region Name</label>
+        <input id="regionOwnerRegionName" placeholder="Exact region name from the active SL binding" />
+        <label>SL Region Corner / Origin (exact binding value)</label>
+        <input id="regionOwnerRegionCorner" placeholder="&lt;256, 512, 0&gt;" />
+        <button class="btn" onclick="createRegionOwnerGrant()">Grant Region Owner</button>
+        <label>Grant ID (returned by grant operation)</label>
+        <input id="regionOwnerGrantId" placeholder="rog_..." />
+        <button class="btn danger" onclick="revokeRegionOwnerGrant()">Revoke Region Owner</button>
+        <p class="subtitle" style="margin-top:12px;">Region Owner can manage Parcel ACLs only inside this granted Region. Parcel Owner/Builder grants remain parcel-scoped. Granting this role does not prove Linden Lab land ownership; platform admin must verify the avatar and Region before issuing the grant.</p>
+      </div>
+    </section>
+
   </main>
 
   
@@ -717,6 +739,43 @@
         document.getElementById('parcelAclBuilders').value = '';
         document.getElementById('parcelAclEnabled').checked = false;
         toast('Parcel ACL revoked');
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function createRegionOwnerGrant() {
+      const key = document.getElementById('regionOwnerProvisioningKey').value;
+      const avatar = document.getElementById('regionOwnerAvatarUuid').value.trim();
+      const region = document.getElementById('regionOwnerRegionName').value.trim();
+      const corner = document.getElementById('regionOwnerRegionCorner').value.trim();
+      if (!key || !avatar || !region) return toast('Provisioning key, avatar UUID and Region name are required');
+      try {
+        const data = await api('/api/v1/admin/owners/region-owner-grants', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-InRealm-Provisioning-Key': key },
+          body: JSON.stringify({ avatar_uuid: avatar, region_name: region, region_corner: corner }),
+        });
+        document.getElementById('regionOwnerGrantId').value = data.grantId || '';
+        document.getElementById('regionOwnerProvisioningKey').value = '';
+        toast('Region Owner grant issued: ' + data.grantId);
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function revokeRegionOwnerGrant() {
+      const key = document.getElementById('regionOwnerProvisioningKey').value;
+      const grantId = document.getElementById('regionOwnerGrantId').value.trim();
+      if (!key || !grantId) return toast('Provisioning key and grant ID are required');
+      if (!confirm('Revoke this Region Owner grant?')) return;
+      try {
+        await api('/api/v1/admin/owners/region-owner-grants/' + encodeURIComponent(grantId), {
+          method: 'DELETE',
+          headers: { 'X-InRealm-Provisioning-Key': key },
+        });
+        document.getElementById('regionOwnerProvisioningKey').value = '';
+        toast('Region Owner grant revoked');
       } catch (err) {
         toast(err.message);
       }
