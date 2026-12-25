@@ -415,7 +415,8 @@ const finishCameraGesture = (event) => {
 };
 video.addEventListener("pointerup", finishCameraGesture);
 video.addEventListener("pointercancel", () => { cameraGesture = null; });
-\naudioButton.addEventListener("click", async () => {
+
+audioButton.addEventListener("click", async () => {
   video.muted = !video.muted;
   audioButton.textContent = video.muted ? "Unmute" : "Mute";
   if (!video.muted) {
