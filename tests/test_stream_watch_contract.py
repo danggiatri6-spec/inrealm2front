@@ -44,6 +44,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('sendControl("move"', script)
         self.assertIn('sendControl("camera"', script)
         self.assertIn('sendControl("tap_pick"', script)
+        self.assertIn("function videoPoint(event)", script)
         self.assertIn('stopMove(true)', script)
         self.assertIn('control-enabled', script)
 
