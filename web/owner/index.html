@@ -173,6 +173,7 @@
       <button data-page="gateways">5. Gateways &amp; Regions</button>
       <button data-page="deployments">6. SL Deployments</button>
       <button data-page="parcel-access">7. Parcel Build Access</button>
+      <button data-page="imago">8. Imago Scene Bridge</button>
     </nav>
     <div class="auth-box">
       <label>Cloud API Base</label>
@@ -310,6 +311,41 @@
           <thead><tr><th>Title &amp; ID</th><th>Status</th><th>Visibility</th><th>Current Rev</th><th>Actions</th></tr></thead>
           <tbody id="scenesTableBody"></tbody>
         </table>
+      </div>
+    </section>
+
+    <!-- PAGE: IMAGO SCENE BRIDGE -->
+    <section id="page-imago" class="page">
+      <div class="card">
+        <h2>Imago → InRealm Scene Bridge</h2>
+        <p style="color:var(--muted);line-height:1.7;margin-bottom:14px;">
+          Imago Creator、管理员和超级管理员可以在场景编辑器的 Build → Export 中点击
+          <strong>保存到 InRealm Viewer</strong>。Imago 会使用当前登录会话申请一次性授权，
+          然后将场景 GLB 和源场景清单直接保存到 InRealm Cloud。
+        </p>
+        <a class="btn" href="https://inrealm.cc" target="_blank" rel="noopener noreferrer"
+           style="display:inline-block;text-decoration:none;">打开 Imago 场景编辑器 ↗</a>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>同步规则</h2>
+          <ul style="padding-left:20px;color:var(--muted);line-height:1.9;">
+            <li>Creator 只能保存自己拥有的场景。</li>
+            <li>管理员和超级管理员可保存其管理范围内的场景。</li>
+            <li>首次保存创建 InRealm 草稿；再次保存同一 Imago 场景会创建新 Revision。</li>
+            <li>保存场景不会自动部署，也不会消耗部署名额。</li>
+            <li>部署不要求 Parcel 所有权；部署数量由已购买的 Avatar 部署名额决定。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2>场景兼容性</h2>
+          <p style="color:var(--muted);line-height:1.7;">
+            GLB 网格和内嵌贴图会作为 InRealm Scene Pack v2 资源保存。完整 Imago
+            sceneManifest（包括天空、水体和程序化对象参数）也会保留在 Revision 中。
+            当前 Viewer 的 GLB 场景层可加载导出的网格；尚未由 Viewer 原生实现的天空、
+            水体和交互参数会保留为源数据，不会被静默删除或假装已渲染。
+          </p>
+        </div>
       </div>
     </section>
 
