@@ -113,6 +113,21 @@ function emitMove() {
   });
 }
 
+function videoPoint(event) {
+  const rect = video.getBoundingClientRect();
+  const width = video.videoWidth || rect.width;
+  const height = video.videoHeight || rect.height;
+  const scale = Math.min(rect.width / width, rect.height / height);
+  const contentWidth = width * scale;
+  const contentHeight = height * scale;
+  const left = rect.left + (rect.width - contentWidth) / 2;
+  const top = rect.top + (rect.height - contentHeight) / 2;
+  const u = (event.clientX - left) / contentWidth;
+  const v = (event.clientY - top) / contentHeight;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+  return { u, v };
+}
+
 function stopMove(sendNeutral = false) {
   if (moveTimer !== null) {
     clearInterval(moveTimer);
@@ -405,11 +420,8 @@ video.addEventListener("pointermove", (event) => {
 const finishCameraGesture = (event) => {
   if (!cameraGesture || event.pointerId !== cameraGesture.id) return;
   if (!cameraGesture.moved && controlAllowed) {
-    const rect = video.getBoundingClientRect();
-    sendControl("tap_pick", {
-      u: Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width))),
-      v: Math.max(0, Math.min(1, (event.clientY - rect.top) / Math.max(1, rect.height)))
-    });
+    const point = videoPoint(event);
+    if (point) sendControl("tap_pick", point);
   }
   cameraGesture = null;
 };
