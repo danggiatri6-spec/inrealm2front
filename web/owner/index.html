@@ -819,6 +819,7 @@
           <td>
             <button class="btn sm sec" data-action="rename-scene" data-scene-id="${esc(s.id)}" data-scene-title="${esc(s.title)}">Rename</button>
             <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
+            <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
             <button class="btn sm sec" onclick="previewScene('${esc(s.id)}', ${s.current_revision})">Preview</button>
             <button class="btn sm danger" onclick="deleteScene('${esc(s.id)}')">Delete</button>
           </td>
@@ -975,6 +976,39 @@
       });
       toast('Scene duplicated as new draft');
       await refreshAll();
+    }
+
+    async function rezScene(sceneId, sceneTitle) {
+      const current = state.bindings.find(b => b.scene_id === sceneId && b.enabled);
+      const avatarName = (prompt(`Rez Scene「${sceneTitle}」— 请输入你的 Avatar 名字（无需填写任何 Token）：`, '') || '').trim();
+      if (!avatarName) return;
+      const regionName = (prompt('目标 Region 名称：', current ? current.region_name : 'Halosaur') || '').trim();
+      if (!regionName) return;
+      const parcelId = (prompt('目标 Parcel ID（可选，留空代表整个 Region）：', current ? (current.parcel_id || '') : '') || '').trim();
+      const prevInfo = current
+        ? `\n\n原绑定地块：${current.region_name}${current.parcel_id ? ' / ' + current.parcel_id : ''}（确认后将自动解绑）`
+        : '';
+      if (!confirm(`确认以「${avatarName}」的身份将「${sceneTitle}」Rez 到 ${regionName}${parcelId ? ' / ' + parcelId : ''}？${prevInfo}`)) return;
+      try {
+        const res = await api('/api/v1/bindings/rez-scene', {
+          method: 'POST',
+          headers: authHeaders(true),
+          body: JSON.stringify({
+            scene_id: sceneId,
+            avatar_name: avatarName,
+            region_name: regionName,
+            parcel_id: parcelId,
+          }),
+        });
+        const unboundCount = Array.isArray(res.unbound_bindings) ? res.unbound_bindings.length : 0;
+        const unboundNote = unboundCount > 0
+          ? `（已自动解绑 ${unboundCount} 个原地块）`
+          : '';
+        toast(`已将「${sceneTitle}」Rez 到 ${regionName}${parcelId ? ' / ' + parcelId : ''}${unboundNote}`);
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
     }
 
     async function deleteScene(sceneId) {
