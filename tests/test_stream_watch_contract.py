@@ -59,6 +59,18 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn("exact SL Region name/corner", html)
         self.assertIn("does not use the regular Owner API key", html)
 
+    def test_owner_console_manages_scene_specific_avatar_grants(self):
+        html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
+        self.assertIn('data-page="scene-avatar-grants"', html)
+        self.assertIn('id="sceneAvatarGrantScene"', html)
+        self.assertIn('id="sceneAvatarGrantUuid"', html)
+        self.assertIn('id="sceneAvatarGrantRows"', html)
+        self.assertIn("/avatar-grants/", html)
+        self.assertIn("function loadSceneAvatarGrants()", html)
+        self.assertIn("function grantSceneAvatarAccess()", html)
+        self.assertIn("function revokeSceneAvatarAccess(sceneId, avatarUuid)", html)
+        self.assertIn("one Avatar may be granted access to multiple scenes", html)
+
     def test_waiting_overlay_is_hidden_after_media_connects(self):
         html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
