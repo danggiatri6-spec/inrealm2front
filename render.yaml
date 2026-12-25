@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: inrealm2-web
+    runtime: static
+    branch: main
+    autoDeploy: true
+    buildCommand: ""
+    staticPublishPath: web
+    headers:
+      - path: /config.js
+        name: Cache-Control
+        value: no-cache
+      - path: /viewer/*
+        name: Cache-Control
+        value: no-cache
+      - path: /owner/*
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+    routes:
+      - type: rewrite
+        source: /preview/*
+        destination: /viewer/index.html
+      # Update destination after inrealm2-api receives its *.onrender.com URL.
+      - type: rewrite
+        source: /api/*
+        destination: https://inrealm2-api.onrender.com/api/*
