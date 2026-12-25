@@ -257,7 +257,10 @@ function connectSignal() {
         case "ice":
           await addRemoteCandidate(payload.candidate ?? null);
           break;
-        case "control_state":\n          setControlAllowed(Boolean(payload.allow_control));\n          break;\n        case "publisher_left":
+        case "control_state":
+          setControlAllowed(Boolean(payload.allow_control));
+          break;
+        case "publisher_left":
           closePeer();
           setStatus("Publisher reconnecting…");
           setWaiting("The desktop publisher disconnected. Waiting for it to reconnect…");
