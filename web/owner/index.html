@@ -173,6 +173,7 @@
       <button data-page="gateways">5. 地块与联动</button>
       <button data-page="deployments">6. SL 部署任务</button>
       <button data-page="parcel-access">7. 地块建造权限</button>
+      <button data-page="scene-users">8. Scene 用户</button>
     </nav>
     <div class="auth-box">
       <label>云端 API 地址（自动识别同源）</label>
@@ -568,6 +569,46 @@
       </div>
     </section>
 
+    <section id="page-scene-users" class="page">
+      <div class="card">
+        <h2>Scene 白名单用户（数据库管理）</h2>
+        <p class="subtitle">登记在这里的 SL Avatar 名称会自动写入数据库，立即可在 Viewer 中使用并点击「Rez Scene」。不区分大小写，自动忽略末尾的 Resident。</p>
+        <div class="grid-3">
+          <div>
+            <label>SL Avatar 名称</label>
+            <input id="sceneUserAvatarInput" placeholder="例如：fashiona" onkeydown="if(event.key==='Enter') addSceneUser()" />
+          </div>
+          <div>
+            <label>备注（可选）</label>
+            <input id="sceneUserLabelInput" placeholder="例如：测试用户" onkeydown="if(event.key==='Enter') addSceneUser()" />
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px;">
+            <button class="btn" style="width:100%;" onclick="addSceneUser()">添加到数据库</button>
+          </div>
+        </div>
+        <div style="margin-top:16px;overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Avatar 名称</th>
+                <th>备注</th>
+                <th>来源</th>
+                <th>登记时间</th>
+                <th style="width:100px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="sceneUsersTableBody">
+              <tr><td colspan="5" style="color:var(--muted);">点击「连接并同步」或「刷新」加载列表。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px;align-items:center;">
+          <button class="btn sec" onclick="loadSceneUsers()">刷新列表</button>
+          <span id="sceneUsersEnvHint" class="subtitle" style="margin:0;"></span>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   
@@ -738,6 +779,71 @@
     }
 
 
+    async function loadSceneUsers(silent = false) {
+      const tbody = document.getElementById('sceneUsersTableBody');
+      const envHint = document.getElementById('sceneUsersEnvHint');
+      if (!tbody) return;
+      try {
+        const data = await api('/api/v1/inrealm/owner/scene-users', { headers: authHeaders(false) });
+        const users = data.users || [];
+        const envUsers = data.env_users || [];
+        if (users.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">数据库暂无已登记的 Scene 用户。</td></tr>';
+        } else {
+          tbody.innerHTML = users.map(u => `
+            <tr>
+              <td class="mono">${esc(u.avatar_name)}</td>
+              <td>${esc(u.label || '—')}</td>
+              <td>数据库</td>
+              <td class="mono">${esc((u.created_at || '').slice(0, 19).replace('T', ' '))}</td>
+              <td><button class="btn danger" style="padding:4px 10px;font-size:0.78rem;" onclick="removeSceneUser('${esc(u.avatar_name)}')">移除</button></td>
+            </tr>
+          `).join('');
+        }
+        if (envHint) {
+          envHint.textContent = envUsers.length ? `环境变量同时允许：${envUsers.join(', ')}` : '';
+        }
+        if (!silent) toast(`已加载 ${users.length} 位 Scene 用户`);
+      } catch (err) {
+        if (!silent) toast(err.message);
+      }
+    }
+
+    async function addSceneUser() {
+      const nameInput = document.getElementById('sceneUserAvatarInput');
+      const labelInput = document.getElementById('sceneUserLabelInput');
+      const avatarName = (nameInput?.value || '').trim();
+      const label = (labelInput?.value || '').trim();
+      if (!avatarName) return toast('请输入 SL Avatar 名称');
+      try {
+        const res = await api('/api/v1/inrealm/owner/scene-users', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ avatar_name: avatarName, label }),
+        });
+        if (nameInput) nameInput.value = '';
+        if (labelInput) labelInput.value = '';
+        toast(`已登记 Scene 用户：${res.avatar_name}`);
+        await loadSceneUsers(true);
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function removeSceneUser(avatarName) {
+      if (!confirm(`确认从数据库移除 Scene 用户「${avatarName}」？`)) return;
+      try {
+        await api(`/api/v1/inrealm/owner/scene-users/${encodeURIComponent(avatarName)}`, {
+          method: 'DELETE',
+          headers: authHeaders(false),
+        });
+        toast(`已移除 Scene 用户：${avatarName}`);
+        await loadSceneUsers(true);
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
     async function loadParcelAccess() {
       const parcel = document.getElementById('parcelAclUuid').value.trim();
       if (!parcel) return toast('Enter a parcel UUID first');
@@ -825,6 +931,7 @@
         } catch (_) {
           state.rezzerPresets = [];
         }
+        await loadSceneUsers(true);
         renderAll();
         renderRezzerPresets();
         schedulePollIfActive();
