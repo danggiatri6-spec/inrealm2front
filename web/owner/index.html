@@ -191,6 +191,7 @@
       </div>
       <div>
         <button class="btn sec" onclick="refreshAll()">刷新数据</button>
+        <button class="btn sec" style="margin-left:6px;" onclick="logoutOwnerConsole()">退出登录</button>
       </div>
     </header>
 
@@ -619,6 +620,21 @@
     </div>
   </div>
 
+  <div id="loginGate" style="position:fixed;inset:0;z-index:2000;background:rgba(11,13,16,0.92);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div style="width:100%;max-width:380px;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px;">
+      <h2 style="margin:0 0 6px;font-size:1.2rem;">登录 InRealm2 管理控制台</h2>
+      <p style="margin:0 0 16px;font-size:0.84rem;color:var(--muted);">请输入管理员密钥（<code>INREALM_OWNER_API_KEY</code>），验证通过后即可查看并管理所有场景。</p>
+      <label>管理员密钥</label>
+      <input id="gateKeyInput" type="password" placeholder="粘贴 Owner API Key" onkeydown="if(event.key==='Enter') loginOwnerConsole()" />
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
+        <input id="gateRemember" type="checkbox" checked style="width:auto;margin:0;" />
+        <span>记住登录状态（仅存本机浏览器）</span>
+      </label>
+      <div id="gateError" style="display:none;color:#f87171;font-size:0.82rem;margin-top:8px;"></div>
+      <button class="btn" style="width:100%;margin-top:14px;" onclick="loginOwnerConsole()">登录并加载场景</button>
+    </div>
+  </div>
+
   <div id="toast"></div>
 
   <script>
@@ -633,6 +649,55 @@
     const apiBaseInput = document.getElementById('apiBase');
     const apiKeyInput = document.getElementById('apiKey');
     apiBaseInput.value = (window.INREALM_CONFIG?.apiBaseUrl || 'http://127.0.0.1:8000').replace(/\/$/, '');
+
+    function logoutOwnerConsole() {
+      localStorage.removeItem('inrealm2_owner_key');
+      apiKeyInput.value = '';
+      document.getElementById('gateKeyInput').value = '';
+      document.getElementById('gateError').style.display = 'none';
+      document.getElementById('loginGate').style.display = 'flex';
+      toast('已退出登录');
+    }
+
+    async function loginOwnerConsole() {
+      const key = document.getElementById('gateKeyInput').value.trim();
+      const errEl = document.getElementById('gateError');
+      if (!key) {
+        errEl.textContent = '请输入管理员密钥';
+        errEl.style.display = 'block';
+        return;
+      }
+      errEl.style.display = 'none';
+      apiKeyInput.value = key;
+      try {
+        await api('/api/v1/scenes', { headers: authHeaders(false) });
+        if (document.getElementById('gateRemember').checked) {
+          localStorage.setItem('inrealm2_owner_key', key);
+        } else {
+          localStorage.removeItem('inrealm2_owner_key');
+        }
+        document.getElementById('loginGate').style.display = 'none';
+        await refreshAll();
+      } catch (e) {
+        apiKeyInput.value = '';
+        errEl.textContent = `登录失败：${e.message}`;
+        errEl.style.display = 'block';
+      }
+    }
+
+    function initOwnerLoginGate() {
+      const saved = localStorage.getItem('inrealm2_owner_key');
+      if (saved) {
+        apiKeyInput.value = saved;
+        document.getElementById('loginGate').style.display = 'none';
+        refreshAll().catch(() => {
+          localStorage.removeItem('inrealm2_owner_key');
+          document.getElementById('loginGate').style.display = 'flex';
+        });
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', initOwnerLoginGate);
 
     function toast(msg) {
       const el = document.getElementById('toast');
