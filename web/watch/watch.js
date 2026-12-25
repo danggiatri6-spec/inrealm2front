@@ -1,0 +1,306 @@
+const $ = (id) => document.getElementById(id);
+const video = $("video");
+const statusEl = $("status");
+const waiting = $("waiting");
+const waitingText = $("waitingText");
+const errorBox = $("error");
+const errorText = $("errorText");
+const playButton = $("play");
+const audioButton = $("audio");
+
+const config = window.INREALM_CONFIG || {};
+const rawApiBase = String(config.apiBaseUrl || "").trim();
+let apiOrigin;
+try {
+  const parsed = new URL(rawApiBase);
+  if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error();
+  apiOrigin = parsed.origin;
+} catch {
+  fail("This watch page has no valid trusted Cloud API origin.");
+  throw new Error("Invalid Cloud API origin");
+}
+
+function fail(message) {
+  errorText.textContent = message;
+  errorBox.classList.add("visible");
+  waiting.classList.remove("visible");
+  statusEl.textContent = "Unavailable";
+  statusEl.className = "error";
+}
+
+function setStatus(message, state = "") {
+  statusEl.textContent = message;
+  statusEl.className = state;
+}
+
+function setWaiting(message) {
+  waitingText.textContent = message;
+  waiting.classList.add("visible");
+}
+
+function hideWaiting() {
+  waiting.classList.remove("visible");
+}
+
+function readTicket() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const ticket = params.get("t");
+  if (ticket) history.replaceState(null, "", location.pathname + location.search);
+  return ticket;
+}
+
+function trustedSignalingUrl(value) {
+  const url = new URL(value);
+  const expectedProtocol = apiOrigin.startsWith("https:") ? "wss:" : "ws:";
+  const extraOrigins = Array.isArray(config.signalingOrigins) ? config.signalingOrigins : [];
+  const allowed = new Set([new URL(apiOrigin).host, ...extraOrigins.map((item) => {
+    try { return new URL(item).host; } catch { return ""; }
+  }).filter(Boolean)]);
+  if (url.protocol !== expectedProtocol || !allowed.has(url.host) || url.username || url.password ||
+      url.search || url.hash || !/^\/api\/v1\/stream\/sessions\/[A-Za-z0-9_-]+\/signal$/.test(url.pathname)) {
+    throw new Error("The signaling endpoint is not on a trusted Cloud API origin.");
+  }
+  return url.href;
+}
+
+let signalingUrl = "";
+let viewCredential = "";
+let iceServers = [];
+let sessionId = "";
+let socket = null;
+let peer = null;
+let heartbeatTimer = null;
+let reconnectTimer = null;
+let reconnectDelay = 500;
+let terminal = false;
+let remoteDescriptionReady = false;
+let pendingCandidates = [];
+
+function send(type, payload = {}) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+  socket.send(JSON.stringify({ v: 1, type, payload }));
+  return true;
+}
+
+function closePeer() {
+  remoteDescriptionReady = false;
+  pendingCandidates = [];
+  if (peer) {
+    peer.ontrack = null;
+    peer.onicecandidate = null;
+    peer.onconnectionstatechange = null;
+    peer.close();
+    peer = null;
+  }
+  video.srcObject = null;
+  audioButton.disabled = true;
+  audioButton.textContent = "Unmute";
+}
+
+async function ensurePeer() {
+  if (peer) return peer;
+  peer = new RTCPeerConnection({ iceServers });
+  peer.addTransceiver("video", { direction: "recvonly" });
+  peer.addTransceiver("audio", { direction: "recvonly" });
+  peer.onicecandidate = (event) => {
+    if (event.candidate) send("ice", { candidate: event.candidate.toJSON() });
+    else send("ice", { candidate: null });
+  };
+  peer.ontrack = (event) => {
+    const stream = event.streams?.[0] || new MediaStream([event.track]);
+    video.srcObject = stream;
+    audioButton.disabled = false;
+    hideWaiting();
+    setStatus("Live", "live");
+    const attempt = video.play();
+    if (attempt && typeof attempt.catch === "function") {
+      attempt.catch(() => playButton.classList.add("visible"));
+    }
+  };
+  peer.onconnectionstatechange = () => {
+    if (!peer) return;
+    if (peer.connectionState === "connected") {
+      reconnectDelay = 500;
+      setStatus("Live", "live");
+    } else if (["failed", "disconnected"].includes(peer.connectionState)) {
+      setStatus("Reconnecting…");
+      setWaiting("The media connection was interrupted. Waiting for the publisher…");
+    }
+  };
+  return peer;
+}
+
+async function addRemoteCandidate(candidate) {
+  if (!peer) await ensurePeer();
+  if (!remoteDescriptionReady) {
+    pendingCandidates.push(candidate);
+    return;
+  }
+  await peer.addIceCandidate(candidate ? new RTCIceCandidate(candidate) : null);
+}
+
+async function handleOffer(payload) {
+  if (typeof payload.sdp !== "string" || !payload.sdp.startsWith("v=0")) {
+    throw new Error("The publisher sent an invalid WebRTC offer.");
+  }
+  if (peer && peer.signalingState !== "stable") closePeer();
+  const pc = await ensurePeer();
+  await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: payload.sdp }));
+  remoteDescriptionReady = true;
+  for (const candidate of pendingCandidates.splice(0)) {
+    await pc.addIceCandidate(candidate ? new RTCIceCandidate(candidate) : null);
+  }
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  send("answer", { sdp: pc.localDescription.sdp });
+}
+
+function scheduleReconnect() {
+  if (terminal || reconnectTimer) return;
+  const delay = reconnectDelay;
+  reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+  setStatus("Reconnecting…");
+  setWaiting("Connection lost. Reconnecting securely…");
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connectSignal();
+  }, delay);
+}
+
+function connectSignal() {
+  if (terminal) return;
+  try {
+    socket = new WebSocket(signalingUrl);
+  } catch {
+    scheduleReconnect();
+    return;
+  }
+  socket.onopen = () => {
+    send("hello", { role: "watcher", credential: viewCredential });
+  };
+  socket.onmessage = async (event) => {
+    let message;
+    try { message = JSON.parse(event.data); } catch { return; }
+    if (message?.v !== 1 || typeof message.type !== "string" || !message.payload || typeof message.payload !== "object") return;
+    const payload = message.payload;
+    try {
+      switch (message.type) {
+        case "hello_ok":
+          if (payload.role !== "watcher" || payload.session_id !== sessionId) throw new Error("Unexpected signaling session.");
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = setInterval(() => send("ping", {}), Math.max(5000, Number(payload.heartbeat_seconds || 20) * 750));
+          reconnectDelay = 500;
+          setStatus(payload.status === "live" ? "Waiting for video…" : "Waiting for publisher…");
+          setWaiting(payload.status === "live" ? "The publisher is online. Waiting for video…" : "The publisher has not started yet.");
+          break;
+        case "offer":
+          await handleOffer(payload);
+          break;
+        case "ice":
+          await addRemoteCandidate(payload.candidate ?? null);
+          break;
+        case "publisher_left":
+          closePeer();
+          setStatus("Publisher reconnecting…");
+          setWaiting("The desktop publisher disconnected. Waiting for it to reconnect…");
+          break;
+        case "publisher_joined":
+          closePeer();
+          setStatus("Publisher online…");
+          setWaiting("The publisher is back. Negotiating video…");
+          break;
+        case "viewers_revoked":
+          terminal = true;
+          fail("The owner revoked this viewing link.");
+          socket.close();
+          break;
+        case "session_ended":
+          terminal = true;
+          fail("This stream session has ended.");
+          socket.close();
+          break;
+        case "error":
+          if (payload.code === "publisher_unavailable") {
+            setWaiting("Waiting for the desktop publisher…");
+          } else if (payload.code === "control_disabled") {
+            break;
+          } else if (payload.code === "heartbeat_timeout") {
+            scheduleReconnect();
+          }
+          break;
+      }
+    } catch (error) {
+      terminal = true;
+      fail(error?.message || "Unable to establish the media connection.");
+      socket.close();
+    }
+  };
+  socket.onclose = (event) => {
+    clearInterval(heartbeatTimer);
+    if (terminal) return;
+    if (event.code === 4401 || event.code === 4404 || event.code === 4410) {
+      terminal = true;
+      fail(event.code === 4410 ? "This stream session has ended." : "This viewing link is invalid or expired.");
+      return;
+    }
+    scheduleReconnect();
+  };
+  socket.onerror = () => {
+    setStatus("Network issue");
+  };
+}
+
+async function start() {
+  const ticket = readTicket();
+  if (!ticket || !/^svt_[A-Za-z0-9_-]{8,160}$/.test(ticket)) {
+    fail("This link is missing its one-time viewing ticket or the ticket is malformed.");
+    return;
+  }
+  setWaiting("Redeeming your one-time viewing ticket…");
+  const response = await fetch(apiOrigin + "/api/v1/stream/tickets/" + encodeURIComponent(ticket) + "/redeem", {
+    method: "POST",
+    headers: { "Accept": "application/json" },
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error"
+  });
+  if (!response.ok) {
+    if (response.status === 404 || response.status === 410) throw new Error("This viewing link is invalid, expired, or already used.");
+    throw new Error("Unable to redeem the viewing ticket (HTTP " + response.status + ").");
+  }
+  const data = await response.json();
+  if (!data || typeof data.session_id !== "string" || typeof data.view_credential !== "string" ||
+      typeof data.signaling_url !== "string" || !Array.isArray(data.ice_servers)) {
+    throw new Error("The Cloud API returned an invalid stream credential response.");
+  }
+  sessionId = data.session_id;
+  viewCredential = data.view_credential;
+  signalingUrl = trustedSignalingUrl(data.signaling_url);
+  iceServers = data.ice_servers;
+  connectSignal();
+}
+
+audioButton.addEventListener("click", async () => {
+  video.muted = !video.muted;
+  audioButton.textContent = video.muted ? "Unmute" : "Mute";
+  if (!video.muted) {
+    try { await video.play(); } catch { playButton.classList.add("visible"); }
+  }
+});
+playButton.addEventListener("click", async () => {
+  try {
+    await video.play();
+    playButton.classList.remove("visible");
+  } catch {
+    setStatus("Tap play to start");
+  }
+});
+window.addEventListener("pagehide", () => {
+  terminal = true;
+  clearInterval(heartbeatTimer);
+  clearTimeout(reconnectTimer);
+  closePeer();
+  if (socket && socket.readyState < WebSocket.CLOSING) socket.close(1000, "page_hidden");
+});
+
+start().catch((error) => fail(error?.message || "Unable to start the stream."));
