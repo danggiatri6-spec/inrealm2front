@@ -27,7 +27,8 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn("trustedSignalingUrl", script)
         self.assertIn("new RTCPeerConnection({ iceServers })", script)
-        self.assertIn('{ direction: "recvonly" }', script)
+        self.assertIn('peer.addTransceiver("video", { direction: "recvonly" })', script)
+        self.assertIn('peer.addTransceiver("audio", { direction: "sendrecv" })', script)
         self.assertIn('send("hello", { role: "watcher", credential: viewCredential })', script)
         self.assertIn('send("answer"', script)
         self.assertIn('send("ice"', script)
@@ -95,9 +96,21 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn('id="modeVoice" disabled', html)
         self.assertIn('payload.event_type === "media_capabilities"', script)
-        self.assertIn('payload.data.audio_downlink === true', script)
+        self.assertIn('payload.data.audio_downlink === true && payload.data.audio_uplink === true', script)
+        self.assertIn('audioUplinkAvailable = payload.data.audio_uplink === true', script)
         self.assertIn('modeButtons.voice_only.disabled = !voiceAvailable', script)
-        self.assertIn("phone microphone uplink is not available yet", script)
+        self.assertIn("Two-way voice requires desktop audio and a configured microphone return path", script)
+
+    def test_phone_microphone_is_explicitly_opt_in_and_stopped_outside_voice_mode(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('id="microphone" type="button" disabled', html)
+        self.assertIn('microphoneButton?.addEventListener("click"', script)
+        self.assertIn('navigator.mediaDevices.getUserMedia({ audio: true, video: false })', script)
+        self.assertIn("await audioSender.replaceTrack(track)", script)
+        self.assertIn("function stopMicrophone()", script)
+        self.assertIn('if (mode !== "voice_only") stopMicrophone()', script)
+        self.assertNotIn("getUserMedia({ audio: true", script[:script.index('microphoneButton?.addEventListener("click"')])
 
     def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
         html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
