@@ -86,6 +86,22 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('stopMove(true)', script)
         self.assertIn('control-enabled', script)
 
+    def test_terminal_signaling_shutdown_and_stale_socket_guards(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        shutdown_start = script.index("function shutdownRealtime()")
+        shutdown_end = script.index("\n}", shutdown_start) + 2
+        shutdown = script[shutdown_start:shutdown_end]
+        self.assertIn("clearInterval(heartbeatTimer)", shutdown)
+        self.assertIn("clearTimeout(reconnectTimer)", shutdown)
+        self.assertIn("closePeer()", shutdown)
+        self.assertIn("setControlAllowed(false)", shutdown)
+        self.assertIn('case "viewers_revoked":\n          terminal = true;\n          shutdownRealtime();', script)
+        self.assertIn('case "session_ended":\n          terminal = true;\n          shutdownRealtime();', script)
+        self.assertIn("const currentSocket = socket;", script)
+        self.assertIn("if (socket !== currentSocket) return;", script)
+        self.assertIn("async function handleOffer(payload, expectedSocket = socket)", script)
+        self.assertIn("if (socket !== expectedSocket || peer !== pc) return;", script)
+
     def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
         html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
         self.assertIn('data-page="region-owners"', html)
