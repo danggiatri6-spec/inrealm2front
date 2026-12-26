@@ -655,6 +655,7 @@
                 <th>Avatar 名称</th>
                 <th>单价 (L$/周/Scene)</th>
                 <th>并发 Scene</th>
+                <th>已绑定 Parcel / 坐标(高度)</th>
                 <th>每周应扣</th>
                 <th>已付余额</th>
                 <th>状态</th>
@@ -663,7 +664,7 @@
               </tr>
             </thead>
             <tbody id="sceneUsersTableBody">
-              <tr><td colspan="8" style="color:var(--muted);">点击「连接并同步」或「刷新列表」加载。</td></tr>
+              <tr><td colspan="9" style="color:var(--muted);">点击「连接并同步」或「刷新列表」加载。</td></tr>
             </tbody>
           </table>
         </div>
@@ -949,13 +950,27 @@
         state.sceneUsers = users;
         const envUsers = data.env_users || [];
         if (users.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);">数据库暂无已登记的 Scene 用户。</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);">数据库暂无已登记的 Scene 用户。</td></tr>';
         } else {
-          tbody.innerHTML = users.map(u => `
+          tbody.innerHTML = users.map(u => {
+            const bindings = Array.isArray(u.active_bindings) ? u.active_bindings : [];
+            const parcelCell = bindings.length === 0
+              ? '<span style="color:var(--muted);">未绑定</span>'
+              : `<div style="font-size:0.74rem;color:var(--muted);margin-bottom:2px;">已绑 ${esc(u.bound_parcel_count || bindings.length)} 个 Parcel</div>` +
+                bindings.map(b => {
+                  const place = b.parcel_id ? `${b.region_name || '-'} / ${b.parcel_id}` : (b.region_name || '-');
+                  return `<div style="font-size:0.76rem;line-height:1.35;margin-bottom:2px;">
+                    <span>${esc(place)}</span>
+                    <span class="mono" style="color:var(--muted);"> (${esc(b.anchor_x)}, ${esc(b.anchor_y)}, Z=${esc(b.anchor_z)}m)</span>
+                    <div style="font-size:0.72rem;color:var(--muted);">${esc(b.scene_title || b.scene_id)}</div>
+                  </div>`;
+                }).join('');
+            return `
             <tr>
               <td class="mono">${esc(u.avatar_name)}${u.label ? `<div style="font-size:0.75rem;color:var(--muted);">${esc(u.label)}</div>` : ''}</td>
               <td class="mono">L$${esc(u.price_linden_per_week_scene)}</td>
               <td class="mono">${esc(u.max_concurrent_scenes)}</td>
+              <td>${parcelCell}</td>
               <td class="mono">L$${esc(u.weekly_cost_linden)}/周</td>
               <td class="mono">L$${esc(u.paid_balance_linden)}</td>
               <td>${billingStatusBadge(u.billing_status)}${u.auto_bill_enabled ? '' : '<div style="font-size:0.72rem;color:var(--muted);">已暂停扣费</div>'}</td>
@@ -966,7 +981,8 @@
                 <button class="btn danger" style="padding:4px 8px;font-size:0.76rem;" onclick="removeSceneUser('${esc(u.avatar_name)}')">移除</button>
               </td>
             </tr>
-          `).join('');
+          `;
+          }).join('');
         }
         if (envHint) {
           envHint.textContent = envUsers.length ? `环境变量同时允许：${envUsers.join(', ')}` : '';
