@@ -379,6 +379,16 @@ function connectSignal() {
         case "control_state":
           setControlAllowed(Boolean(payload.allow_control));
           break;
+        case "set_mode_result":
+          if (!payload.applied) setStatus("Unable to change stream mode");
+          break;
+        case "set_viewport_result":
+          if (!payload.applied) {
+            setStatus("Mobile viewport request was rejected");
+          } else if (!payload.native_viewer_applied) {
+            setStatus("Viewer resize unavailable · using cropped stream");
+          }
+          break;
         case "control_event": {
           const eventType = payload.event_type;
           const data = payload.data || {};
