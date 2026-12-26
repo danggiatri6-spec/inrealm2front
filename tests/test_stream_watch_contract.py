@@ -88,6 +88,14 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertNotIn("chatForm.addEventListener", update_block)
         self.assertIn('\nif (chatForm) {\n  chatForm.addEventListener("submit"', script)
 
+    def test_voice_only_mode_requires_publisher_audio_capability(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('id="modeVoice" disabled', html)
+        self.assertIn('payload.event_type === "media_capabilities"', script)
+        self.assertIn('payload.data.audio_downlink === true', script)
+        self.assertIn('modeButtons.voice_only.disabled = !voiceAvailable', script)
+
     def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
         html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
         self.assertIn('data-page="region-owners"', html)
