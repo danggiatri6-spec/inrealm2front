@@ -14,6 +14,10 @@ const joystick = $("joystick");
 const runButton = $("run");
 const flyButton = $("fly");
 const standButton = $("stand");
+const chatPanel = $("chatPanel");
+const chatMessages = $("chatMessages");
+const chatForm = $("chatForm");
+const chatInput = $("chatInput");
 
 const config = window.INREALM_CONFIG || {};
 const rawApiBase = String(config.apiBaseUrl || "").trim();
@@ -160,6 +164,21 @@ function updateJoystick(event) {
   joystick.style.setProperty("--stick-y", y + "px");
 }
 
+function appendChatMessage(message) {
+  if (!chatMessages || typeof message.text !== "string") return;
+  const line = document.createElement("div");
+  line.className = "chat-line";
+  const name = document.createElement("span");
+  name.className = "chat-name";
+  name.textContent = String(message.sender_name || "Resident");
+  const body = document.createElement("span");
+  body.textContent = message.text;
+  line.append(name, body);
+  chatMessages.appendChild(line);
+  while (chatMessages.children.length > 100) chatMessages.firstElementChild.remove();
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
 function captureFrozenFrame() {
   if (!video.videoWidth || !video.videoHeight) return false;
   try {
@@ -176,7 +195,20 @@ function captureFrozenFrame() {
 }
 
 function updateModeButtons() {
-  for (const [mode, button] of Object.entries(modeButtons)) {
+  if (chatForm) {
+  chatForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = String(chatInput?.value || "").trim();
+    if (!text) return;
+    if (sendControl("send_chat", { channel: "local", target_id: "", text })) {
+      chatInput.value = "";
+    } else {
+      setStatus("Chat control is not enabled");
+    }
+  });
+}
+
+for (const [mode, button] of Object.entries(modeButtons)) {
     button.setAttribute("aria-pressed", String(mode === streamMode));
   }
 }
@@ -186,6 +218,7 @@ function setStreamMode(mode) {
   if (mode !== "video") captureFrozenFrame();
   streamMode = mode;
   updateModeButtons();
+  if (chatPanel) chatPanel.classList.toggle("visible", mode === "text_only");
   send("set_mode", { mode });
   if (mode === "video") {
     setStatus("Resuming video…");
@@ -349,6 +382,14 @@ function connectSignal() {
           break;
         case "ice":
           await addRemoteCandidate(payload.candidate ?? null);
+          break;
+        case "control_event":
+          if (payload.event_type === "chat_event" && payload.data && typeof payload.data === "object") {
+            appendChatMessage(payload.data);
+          }
+          break;
+        case "chat_event":
+          appendChatMessage(payload);
           break;
         case "set_mode_result":
           if (payload.applied === false) {
