@@ -81,7 +81,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         mic_end = script.index("\nfunction closePeer()", mic_start)
         mic_handler = script[mic_start:mic_end]
         self.assertIn('navigator.mediaDevices.getUserMedia({ audio: true, video: false })', mic_handler)
-        self.assertIn("await audioSender.replaceTrack(track)", mic_handler)
+        self.assertIn("await requestedSender.replaceTrack(track)", mic_handler)
         self.assertIn("function stopMicrophone()", script)
         self.assertIn("function updateMicrophoneButton()", script)
         self.assertIn('data.audio_downlink === true && data.audio_uplink === true', script)
