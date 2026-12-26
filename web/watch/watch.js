@@ -64,6 +64,12 @@ function readTicket() {
   return ticket;
 }
 
+function readRoomCode() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const room = params.get("r");
+  return room && /^svr_[A-Za-z0-9_-]{16,128}$/.test(room) ? room : null;
+}
+
 function trustedSignalingUrl(value) {
   const url = new URL(value);
   const expectedProtocol = apiOrigin.startsWith("https:") ? "wss:" : "ws:";
@@ -601,14 +607,22 @@ function connectSignal() {
   };
 }
 
+let roomRetryTimer = null;
+
 async function start() {
-  const ticket = readTicket();
-  if (!ticket || !/^svt_[A-Za-z0-9_-]{8,160}$/.test(ticket)) {
-    fail("This link is missing its one-time viewing ticket or the ticket is malformed.");
+  const oneTimeTicket = readTicket();
+  const roomCode = oneTimeTicket ? null : readRoomCode();
+  const credentialToken = oneTimeTicket || roomCode;
+  const isPermanentRoom = Boolean(roomCode);
+  if (
+    !credentialToken ||
+    (!isPermanentRoom && !/^svt_[A-Za-z0-9_-]{8,160}$/.test(credentialToken))
+  ) {
+    fail("This link is missing its viewing ticket or permanent room code.");
     return;
   }
-  setWaiting("Redeeming your one-time viewing ticket…");
-  const response = await fetch(apiOrigin + "/api/v1/stream/tickets/" + encodeURIComponent(ticket) + "/redeem", {
+  setWaiting(isPermanentRoom ? "Connecting to your PC stream…" : "Redeeming your one-time viewing ticket…");
+  const response = await fetch(apiOrigin + "/api/v1/stream/tickets/" + encodeURIComponent(credentialToken) + "/redeem", {
     method: "POST",
     headers: { "Accept": "application/json" },
     cache: "no-store",
@@ -616,9 +630,19 @@ async function start() {
     redirect: "error"
   });
   if (!response.ok) {
+    if (isPermanentRoom && (response.status === 404 || response.status === 410)) {
+      setStatus("Waiting for PC");
+      setWaiting("PC stream is offline. Waiting for Sidecar to start…");
+      clearTimeout(roomRetryTimer);
+      roomRetryTimer = setTimeout(() => {
+        if (!terminal) start().catch(() => {});
+      }, 5000);
+      return;
+    }
     if (response.status === 404 || response.status === 410) throw new Error("This viewing link is invalid, expired, or already used.");
     throw new Error("Unable to redeem the viewing ticket (HTTP " + response.status + ").");
   }
+  clearTimeout(roomRetryTimer);
   const data = await response.json();
   if (!data || typeof data.session_id !== "string" || typeof data.view_credential !== "string" ||
       typeof data.signaling_url !== "string" || !Array.isArray(data.ice_servers)) {
@@ -739,6 +763,7 @@ window.addEventListener("pagehide", () => {
   terminal = true;
   clearInterval(heartbeatTimer);
   clearTimeout(reconnectTimer);
+  clearTimeout(roomRetryTimer);
   closePeer();
   unfreezeFrame();
   clearTimeout(viewportTimer);
