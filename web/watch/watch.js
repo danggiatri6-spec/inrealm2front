@@ -498,6 +498,12 @@ function connectSignal() {
   socket.onclose = (event) => {
     clearInterval(heartbeatTimer);
     if (terminal) return;
+    // A signaling reconnect creates a new publisher peer. Do not retain the
+    // old RTCPeerConnection: it may still report "stable" while its remote
+    // publisher is gone, causing the next offer to be applied to a dead peer.
+    closePeer();
+    setControlAllowed(false);
+    lastViewportKey = "";
     if (event.code === 4401 || event.code === 4404 || event.code === 4410) {
       terminal = true;
       fail(event.code === 4410 ? "This stream session has ended." : "This viewing link is invalid or expired.");
