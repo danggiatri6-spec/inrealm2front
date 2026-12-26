@@ -31,7 +31,15 @@
     .panel p { color:#b8c4d4; line-height:1.5; margin:8px 0 0; }
     #error { display:none; }
     #error.visible { display:grid; }
-    footer { display:flex; align-items:center; justify-content:center; gap:12px; min-height:64px; padding:10px 16px max(10px,env(safe-area-inset-bottom)); }
+    footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px; min-height:84px; padding:10px 16px max(10px,env(safe-area-inset-bottom)); }
+    .chat-panel { position:absolute; z-index:5; inset:12px 12px auto auto; width:min(360px,calc(100% - 24px)); max-height:min(55%,440px); display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid #42516a; border-radius:14px; background:#0b1220ed; box-shadow:0 12px 40px #0009; }
+    .chat-panel[hidden] { display:none; }
+    .chat-messages { min-height:72px; max-height:240px; overflow:auto; display:flex; flex-direction:column; gap:7px; font-size:13px; }
+    .chat-message { overflow-wrap:anywhere; color:#dbeafe; }
+    .chat-message strong { color:#93c5fd; margin-right:6px; }
+    .chat-compose { display:flex; gap:6px; }
+    .chat-compose input { min-width:0; flex:1; border:1px solid #42516a; border-radius:10px; background:#111c2d; color:#edf2f7; padding:10px; font:inherit; }
+    .chat-compose button { padding:9px 14px; }
     button { border:1px solid #42516a; border-radius:999px; background:#182438; color:#edf2f7; padding:10px 18px; font:inherit; font-size:14px; cursor:pointer; }
     button:disabled { opacity:.45; cursor:default; }
     #play { display:none; pointer-events:auto; }
@@ -62,6 +70,13 @@
       <div class="overlay" id="waiting"><div class="panel"><strong>Connecting to stream</strong><p id="waitingText">Securing your viewing session…</p></div></div>
       <div class="overlay" id="error"><div class="panel"><strong>Stream unavailable</strong><p id="errorText"></p></div></div>
       <button id="play" type="button">Tap to play</button>
+      <section class="chat-panel" id="chatPanel" aria-label="Nearby text chat" hidden>
+        <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+        <form class="chat-compose" id="chatForm">
+          <input id="chatInput" type="text" maxlength="1024" autocomplete="off" placeholder="Message nearby chat…">
+          <button type="submit" id="chatSend">Send</button>
+        </form>
+      </section>
       <div class="touch-controls" id="touchControls" aria-label="Viewer touch controls">
         <div class="joystick" id="joystick" role="application" aria-label="Move avatar">
           <span class="stick"></span>
@@ -78,7 +93,7 @@
       <div class="stream-modes" role="group" aria-label="Stream display mode">
         <button id="videoMode" type="button" aria-pressed="true">Live video</button>
         <button id="voiceMode" type="button" aria-pressed="false">Voice only</button>
-        <button id="textMode" type="button" aria-pressed="false">Text only</button>
+        <button id="textMode" type="button" aria-pressed="false">Text chat</button>
       </div>
       <span class="muted">Private live session</span>
     </footer>
