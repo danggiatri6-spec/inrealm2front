@@ -7,6 +7,9 @@ on:
   pull_request:
     paths:
       - "web/watch/**"
+      - "web/owner/**"
+      - "web/vercel.json"
+      - "web/config.js"
       - "tests/test_stream_watch_contract.py"
       - ".github/workflows/mobile-stream-watch-contract.yml"
 
@@ -21,6 +24,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check watch page contract
-        run: python -m unittest discover -s tests -p "test_stream_watch_contract.py" -v
+        run: python -m unittest discover -s tests -v
       - name: Check browser JavaScript syntax
         run: node --check web/watch/watch.js
