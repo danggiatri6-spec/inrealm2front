@@ -309,6 +309,8 @@ async function enableMicrophone() {
   if (microphonePending || !audioUplinkAvailable || !peer ||
       currentStreamMode !== "voice_only" || !audioSender) return;
   const requestId = ++microphoneRequest;
+  const requestedPeer = peer;
+  const requestedSender = audioSender;
   microphonePendingRequest = requestId;
   microphonePending = true;
   updateMicrophoneButton();
@@ -316,16 +318,16 @@ async function enableMicrophone() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     if (requestId !== microphoneRequest || currentStreamMode !== "voice_only" ||
-        !peer || !audioUplinkAvailable || !audioSender) {
+        peer !== requestedPeer || audioSender !== requestedSender || !audioUplinkAvailable) {
       for (const track of stream.getTracks()) track.stop();
       return;
     }
     const track = stream.getAudioTracks()[0];
     if (!track) throw new Error("No microphone audio track was provided.");
-    await audioSender.replaceTrack(track);
+    await requestedSender.replaceTrack(track);
     if (requestId !== microphoneRequest || currentStreamMode !== "voice_only" ||
-        !peer || !audioUplinkAvailable) {
-      await audioSender.replaceTrack(null).catch(() => {});
+        peer !== requestedPeer || audioSender !== requestedSender || !audioUplinkAvailable) {
+      await requestedSender.replaceTrack(null).catch(() => {});
       for (const item of stream.getTracks()) item.stop();
       return;
     }
