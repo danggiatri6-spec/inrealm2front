@@ -108,6 +108,11 @@ function sendControl(command, args) {
   return send("control", { command, args, seq: ++controlSeq });
 }
 
+function sendChatControl(args) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+  return send("control", { command: "send_chat", args, seq: ++controlSeq });
+}
+
 function setControlAllowed(allowed) {
   controlAllowed = Boolean(allowed);
   if (touchControls) touchControls.classList.toggle("visible", controlAllowed);
@@ -205,10 +210,10 @@ if (chatForm) {
     event.preventDefault();
     const text = String(chatInput?.value || "").trim();
     if (!text) return;
-    if (sendControl("send_chat", { channel: "local", target_id: "", text })) {
+    if (sendChatControl({ channel: "local", target_id: "", text })) {
       chatInput.value = "";
     } else {
-      setStatus("Chat control is not enabled");
+      setStatus("Chat is temporarily unavailable");
     }
   });
 }
