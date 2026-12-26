@@ -257,6 +257,19 @@ function updateJoystick(event) {
   joystick.style.setProperty("--stick-y", y + "px");
 }
 
+function shutdownRealtime() {
+  clearInterval(heartbeatTimer);
+  heartbeatTimer = null;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  if (typeof viewportTimer !== "undefined") {
+    clearTimeout(viewportTimer);
+    viewportTimer = null;
+  }
+  closePeer();
+  setControlAllowed(false);
+}
+
 function closePeer() {
   remoteDescriptionReady = false;
   pendingCandidates = [];
@@ -305,8 +318,10 @@ async function ensurePeer() {
   return peer;
 }
 
-async function addRemoteCandidate(candidate) {
+async function addRemoteCandidate(candidate, expectedSocket = socket) {
+  if (socket !== expectedSocket) return;
   if (!peer) await ensurePeer();
+  if (socket !== expectedSocket) return;
   if (!remoteDescriptionReady) {
     pendingCandidates.push(candidate);
     return;
@@ -314,20 +329,25 @@ async function addRemoteCandidate(candidate) {
   await peer.addIceCandidate(candidate ? new RTCIceCandidate(candidate) : null);
 }
 
-async function handleOffer(payload) {
+async function handleOffer(payload, expectedSocket = socket) {
+  if (socket !== expectedSocket) return;
   if (typeof payload.sdp !== "string" || !payload.sdp.startsWith("v=0")) {
     throw new Error("The publisher sent an invalid WebRTC offer.");
   }
   if (peer && peer.signalingState !== "stable") closePeer();
   const pc = await ensurePeer();
+  if (socket !== expectedSocket || peer !== pc) return;
   await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: payload.sdp }));
+  if (socket !== expectedSocket || peer !== pc) return;
   remoteDescriptionReady = true;
   for (const candidate of pendingCandidates.splice(0)) {
     await pc.addIceCandidate(candidate ? new RTCIceCandidate(candidate) : null);
+    if (socket !== expectedSocket || peer !== pc) return;
   }
   const answer = await pc.createAnswer();
+  if (socket !== expectedSocket || peer !== pc) return;
   await pc.setLocalDescription(answer);
-  send("answer", { sdp: pc.localDescription.sdp });
+  if (socket === expectedSocket && peer === pc) send("answer", { sdp: pc.localDescription.sdp });
 }
 
 function scheduleReconnect() {
@@ -350,10 +370,13 @@ function connectSignal() {
     scheduleReconnect();
     return;
   }
-  socket.onopen = () => {
+  const currentSocket = socket;
+  currentSocket.onopen = () => {
+    if (socket !== currentSocket) return;
     send("hello", { role: "watcher", credential: viewCredential });
   };
-  socket.onmessage = async (event) => {
+  currentSocket.onmessage = async (event) => {
+    if (socket !== currentSocket) return;
     let message;
     try { message = JSON.parse(event.data); } catch { return; }
     if (message?.v !== 1 || typeof message.type !== "string" || !message.payload || typeof message.payload !== "object") return;
@@ -371,10 +394,10 @@ function connectSignal() {
           setWaiting(payload.status === "live" ? "The publisher is online. Waiting for video…" : "The publisher has not started yet.");
           break;
         case "offer":
-          await handleOffer(payload);
+          await handleOffer(payload, currentSocket);
           break;
         case "ice":
-          await addRemoteCandidate(payload.candidate ?? null);
+          await addRemoteCandidate(payload.candidate ?? null, currentSocket);
           break;
         case "control_state":
           setControlAllowed(Boolean(payload.allow_control));
@@ -419,11 +442,13 @@ function connectSignal() {
           break;
         case "viewers_revoked":
           terminal = true;
+          shutdownRealtime();
           fail("The owner revoked this viewing link.");
           socket.close();
           break;
         case "session_ended":
           terminal = true;
+          shutdownRealtime();
           fail("This stream session has ended.");
           socket.close();
           break;
@@ -438,22 +463,32 @@ function connectSignal() {
           break;
       }
     } catch (error) {
+      if (socket !== currentSocket) return;
       terminal = true;
+      shutdownRealtime();
       fail(error?.message || "Unable to establish the media connection.");
       socket.close();
     }
   };
-  socket.onclose = (event) => {
+  currentSocket.onclose = (event) => {
+    if (socket !== currentSocket) return;
     clearInterval(heartbeatTimer);
-    if (terminal) return;
+    if (terminal) {
+      shutdownRealtime();
+      return;
+    }
+    closePeer();
+    setControlAllowed(false);
     if (event.code === 4401 || event.code === 4404 || event.code === 4410) {
       terminal = true;
+      shutdownRealtime();
       fail(event.code === 4410 ? "This stream session has ended." : "This viewing link is invalid or expired.");
       return;
     }
     scheduleReconnect();
   };
-  socket.onerror = () => {
+  currentSocket.onerror = () => {
+    if (socket !== currentSocket) return;
     setStatus("Network issue");
   };
 }
