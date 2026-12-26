@@ -49,10 +49,11 @@
   ).trim();
 
   const apiBaseUrl = (raw && toBareOrigin(raw)) || defaultApi;
+  const imagoApiBaseUrl = toBareOrigin(window.INREALM_CONFIG && window.INREALM_CONFIG.imagoApiBaseUrl) || "https://api.inrealm.cc";
 
   window.INREALM_CONFIG = Object.assign(
     {},
     window.INREALM_CONFIG || {},
-    { apiBaseUrl: apiBaseUrl }
+    { apiBaseUrl: apiBaseUrl, imagoApiBaseUrl: imagoApiBaseUrl }
   );
 })();
