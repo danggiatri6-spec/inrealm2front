@@ -21,7 +21,7 @@
     #status.error:before { background:#fb7185; }
     .stage { position:relative; flex:1; min-height:0; display:grid; place-items:center; background:#000; }
     video { width:100%; height:100%; object-fit:contain; background:#000; }
-    #frozenFrame { display:none; position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; z-index:2; }
+    #frozenFrame { display:none; position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; z-index:2; pointer-events:none; }
     #frozenFrame.visible { display:block; }
     .mode-controls { display:flex; gap:6px; align-items:center; }
     .mode-controls button { padding:8px 11px; font-size:12px; }
@@ -48,6 +48,8 @@
     .touch-actions button.active { background:#315b87; border-color:#b9d7ff; }
     body.control-enabled .stage, body.control-enabled #video { touch-action:none; }
     @media (max-width:520px) {
+      footer { flex-wrap:wrap; gap:8px; min-height:72px; }
+      .mode-controls button { padding:7px 9px; }
       .touch-controls { inset:auto 10px 10px; }
       .joystick { width:108px; height:108px; flex-basis:108px; }
       .touch-actions button { min-width:68px; padding:10px 12px; font-size:13px; }
