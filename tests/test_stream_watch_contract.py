@@ -16,6 +16,24 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('params.get("t")', script)
         self.assertIn('history.replaceState', script)
 
+    def test_watch_page_supports_frozen_frame_voice_and_text_modes(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        for button_id in ("videoMode", "voiceMode", "textMode"):
+            self.assertIn(f'id="{button_id}"', html)
+        self.assertIn('send("set_mode", { mode })', script)
+        self.assertIn("canvas.toDataURL", script)
+        self.assertIn('image.className = "freeze-frame"', script)
+        self.assertIn('mode === "voice_only"', script)
+        self.assertIn('mode === "text_only"', script)
+
+    def test_watch_page_reports_real_mobile_viewport_and_orientation_changes(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('send("set_viewport", { width, height })', script)
+        self.assertIn('window.addEventListener("orientationchange"', script)
+        self.assertIn('window.addEventListener("resize"', script)
+        self.assertIn("window.devicePixelRatio", script)
+
     def test_watch_page_redeems_ticket_and_never_uses_privileged_owner_key(self):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn("/api/v1/stream/tickets/", script)
