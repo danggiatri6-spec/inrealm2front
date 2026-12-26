@@ -361,6 +361,7 @@ function connectSignal() {
           heartbeatTimer = setInterval(() => send("ping", {}), Math.max(5000, Number(payload.heartbeat_seconds || 20) * 750));
           reconnectDelay = 500;
           sendViewport();
+          send("set_mode", { mode: currentStreamMode });
           setStatus(payload.status === "live" ? "Waiting for video…" : "Waiting for publisher…");
           setWaiting(payload.status === "live" ? "The publisher is online. Waiting for video…" : "The publisher has not started yet.");
           break;
@@ -388,6 +389,8 @@ function connectSignal() {
           break;
         case "publisher_joined":
           closePeer();
+          sendViewport();
+          send("set_mode", { mode: currentStreamMode });
           setStatus("Publisher online…");
           setWaiting("The publisher is back. Negotiating video…");
           break;
