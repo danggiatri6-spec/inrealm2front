@@ -30,6 +30,9 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('Viewer resize command unavailable', script)
         self.assertIn("canvas.toDataURL", script)
         self.assertIn('image.className = "freeze-frame"', script)
+        self.assertIn("function waitForFreshVideoFrame()", script)
+        self.assertIn("video.requestVideoFrameCallback", script)
+        self.assertIn('if (currentStreamMode === "video") unfreezeFrame()', script)
         self.assertIn('mode === "voice_only"', script)
         self.assertIn('mode === "text_only"', script)
 
