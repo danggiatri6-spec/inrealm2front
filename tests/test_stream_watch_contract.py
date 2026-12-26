@@ -77,6 +77,8 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('window.addEventListener("orientationchange"', script)
         self.assertIn("Math.max(180, Math.min(1920, Math.floor(rect.height)))", script)
         self.assertIn('window.addEventListener("resize"', script)
+        self.assertIn("new ResizeObserver(scheduleViewportUpdate)", script)
+        self.assertIn("stageObserver.observe(stage)", script)
 
     def test_text_only_mode_exposes_chat_and_routes_messages(self):
         html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
