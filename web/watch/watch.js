@@ -10,6 +10,8 @@ const audioButton = $("audio");
 const microphoneButton = $("microphone");
 const frozenFrame = $("frozenFrame");
 const modeButtons = { video: $("modeVideo"), voice_only: $("modeVoice"), text_only: $("modeText") };
+// Voice mode is unavailable until the publisher confirms both media directions.
+if (modeButtons.voice_only) modeButtons.voice_only.disabled = true;
 const touchControls = $("touchControls");
 const joystick = $("joystick");
 const runButton = $("run");
@@ -226,7 +228,7 @@ if (chatForm) {
 }
 
 function setStreamMode(mode) {
-  if (!Object.hasOwn(modeButtons, mode) || mode === streamMode) return;
+  if (!Object.hasOwn(modeButtons, mode) || mode === streamMode || modeButtons[mode]?.disabled) return;
   if (mode !== "voice_only") stopMicrophone();
   if (mode !== "video") captureFrozenFrame();
   streamMode = mode;
