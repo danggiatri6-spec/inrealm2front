@@ -143,6 +143,17 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('lastViewportKey = ""', close_handler)
         self.assertLess(close_handler.index("closePeer()"), close_handler.index("scheduleReconnect()"))
 
+    def test_stale_signaling_socket_callbacks_cannot_mutate_current_peer(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn("const currentSocket = socket;", script)
+        self.assertIn("if (socket !== currentSocket) return;", script)
+        self.assertIn("async function handleOffer(payload, expectedSocket = socket)", script)
+        self.assertIn("async function addRemoteCandidate(candidate, expectedSocket = socket)", script)
+        self.assertIn("if (socket !== expectedSocket || peer !== pc) return;", script)
+        close_start = script.index("currentSocket.onclose = (event) =>")
+        close_end = script.index("\n  currentSocket.onerror", close_start)
+        self.assertIn("if (socket !== currentSocket) return;", script[close_start:close_end])
+
     def test_terminal_signaling_shutdown_stops_media_and_timers(self):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         shutdown_start = script.index("function shutdownRealtime()")
