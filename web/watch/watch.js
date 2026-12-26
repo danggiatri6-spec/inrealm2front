@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const video = $("video");
+const remoteAudio = $("remoteAudio");
 const statusEl = $("status");
 const waiting = $("waiting");
 const waitingText = $("waitingText");
@@ -553,6 +554,14 @@ async function ensurePeer() {
     }
     remoteMediaStream = stream;
     video.srcObject = stream;
+    if (event.track.kind === "audio" && remoteAudio) {
+      remoteAudio.srcObject = new MediaStream([event.track]);
+      remoteAudio.volume = 1.0;
+      remoteAudio.muted = video.muted;
+      if (!video.muted) {
+        remoteAudio.play().catch(() => {});
+      }
+    }
     audioButton.disabled = false;
     updateMicrophoneButton();
     hideWaiting();
@@ -811,6 +820,14 @@ if (pwForm) {
       return;
     }
     roomPassword = entered;
+    // User just tapped "连接直播" — unlock audio playback on mobile browsers right away.
+    video.muted = false;
+    video.volume = 1.0;
+    if (remoteAudio) {
+      remoteAudio.muted = false;
+      remoteAudio.volume = 1.0;
+    }
+    audioButton.textContent = "Mute";
     hidePasswordPrompt();
     start().catch((error) => fail(error?.message || "Unable to start the stream."));
   });
@@ -1064,14 +1081,25 @@ if (chatMicButton) chatMicButton.addEventListener("click", handleChatMicClick);
 
 audioButton.addEventListener("click", async () => {
   video.muted = !video.muted;
+  video.volume = 1.0;
   audioButton.textContent = video.muted ? "Unmute" : "Mute";
+  if (remoteAudio) {
+    remoteAudio.muted = video.muted;
+    remoteAudio.volume = 1.0;
+  }
   if (!video.muted) {
     try { await video.play(); } catch { playButton.classList.add("visible"); }
+    if (remoteAudio && remoteAudio.srcObject) {
+      try { await remoteAudio.play(); } catch {}
+    }
   }
 });
 playButton.addEventListener("click", async () => {
   try {
     await video.play();
+    if (remoteAudio && remoteAudio.srcObject && !video.muted) {
+      remoteAudio.play().catch(() => {});
+    }
     playButton.classList.remove("visible");
   } catch {
     setStatus("Tap play to start");
