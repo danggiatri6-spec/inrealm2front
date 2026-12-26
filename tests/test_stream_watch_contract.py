@@ -33,7 +33,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('id="chatPanel"', html)
         self.assertIn('id="chatForm"', html)
         self.assertIn('id="chatInput"', html)
-        self.assertIn('sendControl("send_chat"', script)
+        self.assertIn('sendChat({ channel: "local"', script)
         self.assertIn('case "control_event"', script)
         self.assertIn("body.textContent = message", script)
         self.assertNotIn("innerHTML", script)
