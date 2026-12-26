@@ -27,6 +27,17 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('mode === "voice_only"', script)
         self.assertIn('mode === "text_only"', script)
 
+    def test_text_mode_exposes_nearby_chat_and_uses_safe_text_rendering(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('id="chatPanel"', html)
+        self.assertIn('id="chatForm"', html)
+        self.assertIn('id="chatInput"', html)
+        self.assertIn('sendControl("send_chat"', script)
+        self.assertIn('case "control_event"', script)
+        self.assertIn("body.textContent = message", script)
+        self.assertNotIn("innerHTML", script)
+
     def test_watch_page_reports_real_mobile_viewport_and_orientation_changes(self):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn('send("set_viewport", { width, height })', script)
