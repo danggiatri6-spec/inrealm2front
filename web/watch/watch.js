@@ -615,6 +615,14 @@ for (const [mode, button] of Object.entries(modeButtons)) {
 }
 window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
 window.addEventListener("orientationchange", scheduleViewportUpdate, { passive: true });
+// The watch stage can resize without a window resize (chat panel, mobile browser
+// chrome/keyboard, safe-area changes). Observe its actual layout box so the
+// native Viewer viewport and capture dimensions stay in sync with the phone.
+const stage = video.parentElement;
+if (stage && typeof ResizeObserver === "function") {
+  const stageObserver = new ResizeObserver(scheduleViewportUpdate);
+  stageObserver.observe(stage);
+}
 
 microphoneButton?.addEventListener("click", async () => {
   if (!audioUplinkAvailable || !audioSender || streamMode !== "voice_only") return;
