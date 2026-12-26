@@ -188,7 +188,9 @@ function sendViewport() {
   const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
   let width = Math.round(stage.clientWidth * dpr);
   let height = Math.round(stage.clientHeight * dpr);
-  const scale = Math.min(1, 1920 / Math.max(width, height));
+  // 1280 px on the long edge is the default mobile target (720p-class).
+  // This keeps the Viewer render window and WebRTC encoder modest on phones.
+  const scale = Math.min(1, 1280 / Math.max(width, height));
   width = Math.max(320, Math.floor(width * scale / 2) * 2);
   height = Math.max(320, Math.floor(height * scale / 2) * 2);
   send("set_viewport", { width, height });
