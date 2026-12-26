@@ -11,6 +11,7 @@ const microphoneButton = $("microphone");
 const videoModeButton = $("videoMode");
 const voiceModeButton = $("voiceMode");
 const textModeButton = $("textMode");
+const chatToggleButton = $("chatToggle");
 const stage = document.querySelector(".stage");
 const chatPanel = $("chatPanel");
 const chatMessages = $("chatMessages");
@@ -746,6 +747,13 @@ video.addEventListener("pointercancel", () => { cameraGesture = null; });
 if (videoModeButton) videoModeButton.addEventListener("click", () => setStreamMode("video"));
 if (voiceModeButton) voiceModeButton.addEventListener("click", () => setStreamMode("voice_only"));
 if (textModeButton) textModeButton.addEventListener("click", () => setStreamMode("text_only"));
+if (chatToggleButton) chatToggleButton.addEventListener("click", () => {
+  if (!chatPanel) return;
+  const opening = chatPanel.hidden;
+  chatPanel.hidden = !opening;
+  chatToggleButton.setAttribute("aria-pressed", String(opening));
+  if (opening && chatInput) chatInput.focus();
+});
 if (chatForm) chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const message = String(chatInput?.value || "").trim();
