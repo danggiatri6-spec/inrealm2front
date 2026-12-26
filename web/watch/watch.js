@@ -391,7 +391,7 @@ function connectSignal() {
             if (modeButtons.voice_only) {
               modeButtons.voice_only.disabled = !voiceAvailable;
               modeButtons.voice_only.title = voiceAvailable
-                ? "Switch to voice-only streaming"
+                ? "Desktop audio playback only; phone microphone uplink is not available yet"
                 : "Voice audio is not configured on the desktop";
             }
           }
