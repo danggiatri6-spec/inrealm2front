@@ -27,7 +27,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('voiceModeButton.disabled = !hasAudio', script)
         self.assertIn('case "set_mode_result"', script)
         self.assertIn('case "set_viewport_result"', script)
-        self.assertIn('Viewer resize unavailable', script)
+        self.assertIn('Viewer resize command unavailable', script)
         self.assertIn("canvas.toDataURL", script)
         self.assertIn('image.className = "freeze-frame"', script)
         self.assertIn('mode === "voice_only"', script)
