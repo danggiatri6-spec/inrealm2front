@@ -386,6 +386,14 @@ function connectSignal() {
         case "control_event":
           if (payload.event_type === "chat_event" && payload.data && typeof payload.data === "object") {
             appendChatMessage(payload.data);
+          } else if (payload.event_type === "media_capabilities" && payload.data && typeof payload.data === "object") {
+            const voiceAvailable = payload.data.audio_downlink === true;
+            if (modeButtons.voice_only) {
+              modeButtons.voice_only.disabled = !voiceAvailable;
+              modeButtons.voice_only.title = voiceAvailable
+                ? "Switch to voice-only streaming"
+                : "Voice audio is not configured on the desktop";
+            }
           }
           break;
         case "chat_event":
