@@ -350,6 +350,16 @@ function connectSignal() {
         case "ice":
           await addRemoteCandidate(payload.candidate ?? null);
           break;
+        case "set_mode_result":
+          if (payload.applied === false) {
+            setStatus("Media mode unavailable");
+          }
+          break;
+        case "set_viewport_result":
+          if (payload.applied === false) {
+            setStatus("Using current viewer size");
+          }
+          break;
         case "control_state":
           setControlAllowed(Boolean(payload.allow_control));
           break;
