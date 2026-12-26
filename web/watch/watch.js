@@ -165,9 +165,9 @@ function setStreamMode(mode) {
   if (mode !== "voice_only") stopMicrophone();
   if (!send("set_mode", { mode })) return;
   if (mode === "video") {
-    unfreezeFrame();
+    waitForFreshVideoFrame();
     if (chatPanel) chatPanel.hidden = true;
-    setStatus("Live", "live");
+    setStatus("Resuming video…");
   } else {
     freezeCurrentFrame();
     if (chatPanel) chatPanel.hidden = mode !== "text_only";
@@ -177,6 +177,20 @@ function setStreamMode(mode) {
   currentStreamMode = mode;
   updateModeButtons(mode);
   updateMicrophoneButton();
+}
+
+function waitForFreshVideoFrame() {
+  if (typeof video.requestVideoFrameCallback === "function") {
+    video.requestVideoFrameCallback(() => {
+      if (currentStreamMode === "video") unfreezeFrame();
+    });
+  } else {
+    const onFrame = () => {
+      if (currentStreamMode === "video") unfreezeFrame();
+      video.removeEventListener("timeupdate", onFrame);
+    };
+    video.addEventListener("timeupdate", onFrame);
+  }
 }
 
 function appendChatMessage(sender, message) {
