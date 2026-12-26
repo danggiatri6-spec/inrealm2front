@@ -80,6 +80,13 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('payload.event_type === "chat_event"', script)
         self.assertIn("function appendChatMessage(message)", script)
         self.assertIn("body.textContent = message.text", script)
+        # The submit handler must be installed once at module initialization,
+        # not from updateModeButtons() (which runs only on mode changes).
+        update_start = script.index("function updateModeButtons()")
+        update_end = script.index("function setStreamMode", update_start)
+        update_block = script[update_start:update_end]
+        self.assertNotIn("chatForm.addEventListener", update_block)
+        self.assertIn('if (chatForm) {\n  chatForm.addEventListener("submit"', script)
 
     def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
         html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
