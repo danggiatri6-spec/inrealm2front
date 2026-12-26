@@ -69,6 +69,18 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('window.addEventListener("orientationchange"', script)
         self.assertIn('window.addEventListener("resize"', script)
 
+    def test_text_only_mode_exposes_chat_and_routes_messages(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('id="chatPanel"', html)
+        self.assertIn('id="chatForm"', html)
+        self.assertIn('id="chatInput"', html)
+        self.assertIn('chatPanel.classList.toggle("visible", mode === "text_only")', script)
+        self.assertIn('sendControl("send_chat"', script)
+        self.assertIn('payload.event_type === "chat_event"', script)
+        self.assertIn("function appendChatMessage(message)", script)
+        self.assertIn("body.textContent = message.text", script)
+
     def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
         html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
         self.assertIn('data-page="region-owners"', html)
