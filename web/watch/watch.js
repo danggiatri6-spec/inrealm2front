@@ -311,6 +311,9 @@ function closePeer() {
   }
   video.srcObject = null;
   remoteMediaStream = null;
+  audioUplinkAvailable = false;
+  if (modeButtons.voice_only) modeButtons.voice_only.disabled = true;
+  updateMicrophoneButton();
   audioButton.disabled = true;
   audioButton.textContent = "Unmute";
 }
