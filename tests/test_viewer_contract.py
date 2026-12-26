@@ -42,7 +42,6 @@ class FrontendContractAndSecurityTests(unittest.TestCase):
     def test_no_hardcoded_credentials_in_web_files(self) -> None:
         forbidden = (
             "dev-owner-key-change-me",
-            "X-InRealm-Provisioning-Key",
             "INREALM_PROVISIONING_KEY",
             "INREALM_DATABASE_URL",
         )

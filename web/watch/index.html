@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="inrealm-cloud-api-base" content="https://inrealm2-api.onrender.com">
+  <meta name="robots" content="noindex,nofollow">
+  <title>InRealm Live</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui,-apple-system,"Segoe UI",sans-serif; background:#080b10; color:#edf2f7; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; }
+    body { display:grid; place-items:center; background:radial-gradient(ellipse at 50% 0%,#172338,#080b10 65%); }
+    main { width:100%; height:100%; display:flex; flex-direction:column; }
+    header { min-height:54px; padding:12px max(16px,env(safe-area-inset-left)) 10px; display:flex; align-items:center; gap:10px; }
+    .brand { font-weight:700; letter-spacing:.02em; color:#b9d7ff; }
+    #status { margin-left:auto; color:#9aa8ba; font-size:13px; }
+    #status:before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#64748b; margin-right:7px; }
+    #status.live:before { background:#34d399; box-shadow:0 0 10px #34d399; }
+    #status.error:before { background:#fb7185; }
+    .stage { position:relative; flex:1; min-height:0; display:grid; place-items:center; background:#000; }
+    video { width:100%; height:100%; object-fit:contain; background:#000; }
+    .overlay { position:absolute; inset:0; display:none; place-items:center; padding:24px; text-align:center; pointer-events:none; }
+    .overlay.visible { display:grid; }
+    .panel { max-width:420px; padding:20px 22px; border:1px solid #334155; border-radius:14px; background:rgba(12,18,28,.92); box-shadow:0 16px 50px #0008; }
+    .panel p { color:#b8c4d4; line-height:1.5; margin:8px 0 0; }
+    #error { display:none; }
+    #error.visible { display:grid; }
+    footer { display:flex; align-items:center; justify-content:center; gap:12px; min-height:64px; padding:10px 16px max(10px,env(safe-area-inset-bottom)); }
+    button { border:1px solid #42516a; border-radius:999px; background:#182438; color:#edf2f7; padding:10px 18px; font:inherit; font-size:14px; cursor:pointer; }
+    button:disabled { opacity:.45; cursor:default; }
+    #play { display:none; pointer-events:auto; }
+    #play.visible { display:inline-block; }
+    .muted { color:#8795a8; font-size:12px; }
+    .touch-controls { display:none; position:absolute; inset:auto 14px 14px; align-items:flex-end; justify-content:space-between; gap:16px; z-index:4; pointer-events:none; }
+    .touch-controls.visible { display:flex; }
+    .joystick { width:124px; height:124px; flex:0 0 124px; border:1px solid #9fb4d366; border-radius:50%; background:#132033b8; position:relative; touch-action:none; pointer-events:auto; }
+    .joystick:before { content:""; position:absolute; inset:25%; border:1px solid #9fb4d344; border-radius:50%; }
+    .stick { position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px; border-radius:50%; background:#b9d7ff; box-shadow:0 2px 14px #0008; transform:translate(var(--stick-x,0px),var(--stick-y,0px)); pointer-events:none; }
+    .touch-actions { display:flex; flex-direction:column; gap:8px; align-items:flex-end; pointer-events:auto; }
+    .touch-actions button { min-width:76px; padding:11px 14px; background:#14243bdc; border-color:#9fb4d366; touch-action:manipulation; }
+    .touch-actions button.active { background:#315b87; border-color:#b9d7ff; }
+    body.control-enabled .stage, body.control-enabled #video { touch-action:none; }
+    @media (max-width:520px) {
+      .touch-controls { inset:auto 10px 10px; }
+      .joystick { width:108px; height:108px; flex-basis:108px; }
+      .touch-actions button { min-width:68px; padding:10px 12px; font-size:13px; }
+    }
+  </style>
+  <script src="../config.js"></script>
+</head>
+<body>
+  <main>
+    <header><span class="brand">InRealm Live</span><span id="status">Connecting…</span></header>
+    <section class="stage">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="overlay" id="waiting"><div class="panel"><strong>Connecting to stream</strong><p id="waitingText">Securing your viewing session…</p></div></div>
+      <div class="overlay" id="error"><div class="panel"><strong>Stream unavailable</strong><p id="errorText"></p></div></div>
+      <button id="play" type="button">Tap to play</button>
+      <div class="touch-controls" id="touchControls" aria-label="Viewer touch controls">
+        <div class="joystick" id="joystick" role="application" aria-label="Move avatar">
+          <span class="stick"></span>
+        </div>
+        <div class="touch-actions">
+          <button id="run" type="button" aria-pressed="false">Run</button>
+          <button id="fly" type="button" aria-pressed="false">Fly</button>
+          <button id="stand" type="button">Stand</button>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <button id="audio" type="button" disabled>Unmute</button>
+      <span class="muted">Private live session</span>
+    </footer>
+  </main>
+  <script type="module" src="./watch.js"></script>
+</body>
+</html>
