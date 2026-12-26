@@ -651,7 +651,9 @@ async function start() {
   sessionId = data.session_id;
   viewCredential = data.view_credential;
   signalingUrl = trustedSignalingUrl(data.signaling_url);
-  iceServers = data.ice_servers;
+  iceServers = data.ice_servers.length > 0
+    ? data.ice_servers
+    : [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
   setControlAllowed(Boolean(data.allow_control));
   connectSignal();
 }
