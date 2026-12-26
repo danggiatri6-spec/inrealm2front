@@ -7,6 +7,8 @@ const errorBox = $("error");
 const errorText = $("errorText");
 const playButton = $("play");
 const audioButton = $("audio");
+const frozenFrame = $("frozenFrame");
+const modeButtons = { video: $("modeVideo"), voice_only: $("modeVoice"), text_only: $("modeText") };
 const touchControls = $("touchControls");
 const joystick = $("joystick");
 const runButton = $("run");
@@ -87,6 +89,9 @@ let movePointer = null;
 let moveVector = { x: 0, y: 0 };
 let moveRun = false;
 let moveFly = false;
+let streamMode = "video";
+let viewportTimer = null;
+let lastViewportKey = "";
 
 function send(type, payload = {}) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return false;
@@ -155,6 +160,76 @@ function updateJoystick(event) {
   joystick.style.setProperty("--stick-y", y + "px");
 }
 
+function captureFrozenFrame() {
+  if (!video.videoWidth || !video.videoHeight) return false;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d", { alpha: false }).drawImage(video, 0, 0, canvas.width, canvas.height);
+    frozenFrame.src = canvas.toDataURL("image/jpeg", 0.86);
+    frozenFrame.classList.add("visible");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function updateModeButtons() {
+  for (const [mode, button] of Object.entries(modeButtons)) {
+    button.setAttribute("aria-pressed", String(mode === streamMode));
+  }
+}
+
+function setStreamMode(mode) {
+  if (!Object.hasOwn(modeButtons, mode) || mode === streamMode) return;
+  if (mode !== "video") captureFrozenFrame();
+  streamMode = mode;
+  updateModeButtons();
+  send("set_mode", { mode });
+  if (mode === "video") {
+    setStatus("Resuming video…");
+    waitForFreshVideoFrame();
+  } else {
+    setStatus(mode === "voice_only" ? "Voice only" : "Text only");
+  }
+}
+
+function waitForFreshVideoFrame() {
+  if (typeof video.requestVideoFrameCallback === "function") {
+    video.requestVideoFrameCallback(() => {
+      if (streamMode === "video") frozenFrame.classList.remove("visible");
+    });
+  } else {
+    const onFrame = () => {
+      if (streamMode === "video") frozenFrame.classList.remove("visible");
+      video.removeEventListener("timeupdate", onFrame);
+    };
+    video.addEventListener("timeupdate", onFrame);
+  }
+}
+
+function currentViewport() {
+  const rect = video.getBoundingClientRect();
+  const width = Math.max(320, Math.min(1920, Math.floor(rect.width)));
+  const height = Math.max(320, Math.min(1920, Math.floor(rect.height)));
+  return { width: width & ~1, height: height & ~1 };
+}
+
+function sendViewport() {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  const viewport = currentViewport();
+  const key = viewport.width + "x" + viewport.height;
+  if (key === lastViewportKey) return;
+  lastViewportKey = key;
+  send("set_viewport", viewport);
+}
+
+function scheduleViewportUpdate() {
+  clearTimeout(viewportTimer);
+  viewportTimer = setTimeout(sendViewport, 300);
+}
+
 function closePeer() {
   remoteDescriptionReady = false;
   pendingCandidates = [];
@@ -182,6 +257,7 @@ async function ensurePeer() {
   peer.ontrack = (event) => {
     const stream = event.streams?.[0] || new MediaStream([event.track]);
     video.srcObject = stream;
+    if (streamMode === "video") waitForFreshVideoFrame();
     audioButton.disabled = false;
     hideWaiting();
     setStatus("Live", "live");
@@ -263,6 +339,8 @@ function connectSignal() {
           clearInterval(heartbeatTimer);
           heartbeatTimer = setInterval(() => send("ping", {}), Math.max(5000, Number(payload.heartbeat_seconds || 20) * 750));
           reconnectDelay = 500;
+          sendViewport();
+          if (streamMode !== "video") send("set_mode", { mode: streamMode });
           setStatus(payload.status === "live" ? "Waiting for video…" : "Waiting for publisher…");
           setWaiting(payload.status === "live" ? "The publisher is online. Waiting for video…" : "The publisher has not started yet.");
           break;
@@ -428,6 +506,12 @@ const finishCameraGesture = (event) => {
 video.addEventListener("pointerup", finishCameraGesture);
 video.addEventListener("pointercancel", () => { cameraGesture = null; });
 
+for (const [mode, button] of Object.entries(modeButtons)) {
+  if (button) button.addEventListener("click", () => setStreamMode(mode));
+}
+window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
+window.addEventListener("orientationchange", scheduleViewportUpdate, { passive: true });
+
 audioButton.addEventListener("click", async () => {
   video.muted = !video.muted;
   audioButton.textContent = video.muted ? "Unmute" : "Mute";
@@ -446,6 +530,7 @@ playButton.addEventListener("click", async () => {
 window.addEventListener("pagehide", () => {
   terminal = true;
   clearInterval(heartbeatTimer);
+  clearTimeout(viewportTimer);
   clearTimeout(reconnectTimer);
   closePeer();
   if (socket && socket.readyState < WebSocket.CLOSING) socket.close(1000, "page_hidden");
