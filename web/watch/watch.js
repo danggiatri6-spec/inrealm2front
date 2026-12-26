@@ -259,7 +259,7 @@ function waitForFreshVideoFrame() {
 function currentViewport() {
   const rect = video.getBoundingClientRect();
   const width = Math.max(320, Math.min(1920, Math.floor(rect.width)));
-  const height = Math.max(320, Math.min(1920, Math.floor(rect.height)));
+  const height = Math.max(180, Math.min(1920, Math.floor(rect.height)));
   return { width: width & ~1, height: height & ~1 };
 }
 
