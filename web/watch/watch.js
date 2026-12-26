@@ -195,7 +195,12 @@ function captureFrozenFrame() {
 }
 
 function updateModeButtons() {
-  if (chatForm) {
+  for (const [mode, button] of Object.entries(modeButtons)) {
+    if (button) button.setAttribute("aria-pressed", String(mode === streamMode));
+  }
+}
+
+if (chatForm) {
   chatForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const text = String(chatInput?.value || "").trim();
@@ -206,11 +211,6 @@ function updateModeButtons() {
       setStatus("Chat control is not enabled");
     }
   });
-}
-
-for (const [mode, button] of Object.entries(modeButtons)) {
-    button.setAttribute("aria-pressed", String(mode === streamMode));
-  }
 }
 
 function setStreamMode(mode) {
