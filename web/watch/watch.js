@@ -111,6 +111,11 @@ function sendControl(command, args) {
   return send("control", { command, args, seq: ++controlSeq });
 }
 
+function sendChat(args) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+  return send("control", { command: "send_chat", args, seq: ++controlSeq });
+}
+
 function freezeCurrentFrame() {
   if (freezeFrame || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
       !video.videoWidth || !video.videoHeight) return;
@@ -197,8 +202,6 @@ function scheduleViewportUpdate() {
 function setControlAllowed(allowed) {
   controlAllowed = Boolean(allowed);
   if (touchControls) touchControls.classList.toggle("visible", controlAllowed);
-  if (chatInput) chatInput.disabled = !controlAllowed;
-  if (chatSend) chatSend.disabled = !controlAllowed;
   document.body.classList.toggle("control-enabled", controlAllowed);
   if (!controlAllowed) stopMove(true);
 }
@@ -544,7 +547,7 @@ if (chatForm) chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const message = String(chatInput?.value || "").trim();
   if (!message || message.length > 1024) return;
-  if (sendControl("send_chat", { channel: "local", target_id: "", text: message })) {
+  if (sendChat({ channel: "local", target_id: "", text: message })) {
     appendChatMessage("You", message);
     chatInput.value = "";
   }
