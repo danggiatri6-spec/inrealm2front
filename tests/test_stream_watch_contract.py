@@ -23,7 +23,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertNotIn("X-API-Key", script)
         self.assertNotIn("X-InRealm-Stream-Publisher", script)
 
-    def test_signaling_origin_is_pinned_and_media_is_receive_only(self):
+    def test_signaling_origin_is_pinned_and_uplink_is_negotiated_only_on_audio_mline(self):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn("trustedSignalingUrl", script)
         self.assertIn("new RTCPeerConnection({ iceServers })", script)
