@@ -2,69 +2,167 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="referrer" content="no-referrer">
   <meta name="inrealm-cloud-api-base" content="https://inrealm2-api.onrender.com">
   <meta name="robots" content="noindex,nofollow">
   <title>InRealm Live</title>
   <style>
-    :root { color-scheme: dark; font-family: system-ui,-apple-system,"Segoe UI",sans-serif; background:#080b10; color:#edf2f7; }
-    * { box-sizing:border-box; }
-    html,body { width:100%; height:100%; margin:0; overflow:hidden; }
-    body { display:grid; place-items:center; background:radial-gradient(ellipse at 50% 0%,#172338,#080b10 65%); }
-    main { width:100%; height:100%; display:flex; flex-direction:column; }
-    header { min-height:54px; padding:12px max(16px,env(safe-area-inset-left)) 10px; display:flex; align-items:center; gap:10px; }
-    .brand { font-weight:700; letter-spacing:.02em; color:#b9d7ff; }
-    #status { margin-left:auto; color:#9aa8ba; font-size:13px; }
-    #status:before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#64748b; margin-right:7px; }
-    #status.live:before { background:#34d399; box-shadow:0 0 10px #34d399; }
-    #status.error:before { background:#fb7185; }
-    .stage { position:relative; flex:1; min-height:0; display:grid; place-items:center; background:#000; }
+    :root { color-scheme: dark; font-family: system-ui,-apple-system,"Segoe UI",sans-serif; background:#05070b; color:#edf2f7; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#05070b; }
+    main { position:relative; width:100%; height:100%; display:flex; flex-direction:column; }
+
+    /* Edge-to-edge full-screen video stage (VRChat Mobile style) */
+    .stage { position:relative; flex:1; min-height:0; display:grid; place-items:center; background:#000; overflow:hidden; }
     video { width:100%; height:100%; object-fit:contain; background:#000; }
     .freeze-frame { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; z-index:1; }
-    .stream-modes { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center; }
-    .stream-modes button[aria-pressed="true"] { border-color:#b9d7ff; background:#315b87; }
-    @media (max-width:520px) { .stream-modes button { padding:8px 12px; font-size:12px; } }
-    .overlay { position:absolute; inset:0; display:none; place-items:center; padding:24px; text-align:center; pointer-events:none; }
+
+    /* Floating glass header pill */
+    header {
+      position:absolute; top:max(10px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); right:max(12px,env(safe-area-inset-right));
+      z-index:6; display:flex; align-items:center; justify-content:space-between; pointer-events:none;
+    }
+    .brand {
+      pointer-events:auto; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; letter-spacing:.02em;
+      color:#dbeafe; background:rgba(12,18,28,.55); border:1px solid rgba(255,255,255,.16);
+      backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    }
+    #status {
+      pointer-events:auto; padding:6px 12px; border-radius:999px; font-size:12px; color:#cbd5e1;
+      background:rgba(12,18,28,.55); border:1px solid rgba(255,255,255,.16);
+      backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    }
+    #status:before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#64748b; margin-right:6px; vertical-align:middle; }
+    #status.live:before { background:#34d399; box-shadow:0 0 10px #34d399; }
+    #status.error:before { background:#fb7185; }
+
+    /* Overlays */
+    .overlay { position:absolute; inset:0; display:none; place-items:center; padding:24px; text-align:center; pointer-events:none; z-index:7; }
     .overlay.visible { display:grid; }
-    .panel { max-width:420px; padding:20px 22px; border:1px solid #334155; border-radius:14px; background:rgba(12,18,28,.92); box-shadow:0 16px 50px #0008; }
-    .panel p { color:#b8c4d4; line-height:1.5; margin:8px 0 0; }
+    .panel { max-width:420px; padding:20px 22px; border:1px solid rgba(255,255,255,.16); border-radius:18px; background:rgba(12,18,28,.88); backdrop-filter:blur(16px); box-shadow:0 16px 50px #0009; }
+    .panel p { color:#b8c4d4; line-height:1.5; margin:8px 0 0; font-size:14px; }
     #error { display:none; }
     #error.visible { display:grid; }
-    footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:12px; min-height:84px; padding:10px 16px max(10px,env(safe-area-inset-bottom)); }
-    .chat-panel { position:absolute; z-index:5; inset:12px 12px auto auto; width:min(360px,calc(100% - 24px)); max-height:min(55%,440px); display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid #42516a; border-radius:14px; background:#0b1220ed; box-shadow:0 12px 40px #0009; }
+
+    /* Floating glass chat drawer */
+    .chat-panel {
+      position:absolute; z-index:8; top:max(54px,calc(env(safe-area-inset-top) + 44px)); right:max(12px,env(safe-area-inset-right));
+      width:min(340px,calc(100% - 24px)); max-height:min(48%,380px); display:flex; flex-direction:column; gap:8px; padding:12px;
+      border:1px solid rgba(255,255,255,.18); border-radius:16px; background:rgba(11,18,32,.78);
+      backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 12px 40px #0008;
+    }
     .chat-panel[hidden] { display:none; }
-    .chat-messages { min-height:72px; max-height:240px; overflow:auto; display:flex; flex-direction:column; gap:7px; font-size:13px; }
-    .chat-message { overflow-wrap:anywhere; color:#dbeafe; }
+    .chat-messages { min-height:64px; max-height:220px; overflow:auto; display:flex; flex-direction:column; gap:6px; font-size:13px; }
+    .chat-message { overflow-wrap:anywhere; color:#e2e8f0; }
     .chat-message strong { color:#93c5fd; margin-right:6px; }
     .chat-compose { display:flex; gap:6px; }
-    .chat-compose input { min-width:0; flex:1; border:1px solid #42516a; border-radius:10px; background:#111c2d; color:#edf2f7; padding:10px; font:inherit; }
-    .chat-compose button { padding:9px 14px; }
-    button { border:1px solid #42516a; border-radius:999px; background:#182438; color:#edf2f7; padding:10px 18px; font:inherit; font-size:14px; cursor:pointer; }
-    button:disabled { opacity:.45; cursor:default; }
-    #play { display:none; pointer-events:auto; }
+    .chat-compose input { min-width:0; flex:1; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:rgba(15,23,42,.85); color:#edf2f7; padding:8px 14px; font:inherit; font-size:13px; }
+    .chat-compose button { padding:8px 14px; font-size:13px; }
+
+    /* Floating glass buttons */
+    button {
+      border:1px solid rgba(255,255,255,.18); border-radius:999px;
+      background:rgba(15,23,42,.62); color:#f1f5f9;
+      backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+      padding:8px 14px; font:inherit; font-size:12.5px; font-weight:500; cursor:pointer;
+      transition:transform .08s ease, background .15s ease, border-color .15s ease;
+    }
+    button:active:not(:disabled) { transform:scale(.95); }
+    button:disabled { opacity:.42; cursor:default; }
+    #play { display:none; position:absolute; z-index:9; pointer-events:auto; padding:12px 24px; font-size:15px; font-weight:600; background:rgba(37,99,235,.85); border-color:#93c5fd; }
     #play.visible { display:inline-block; }
-    .muted { color:#8795a8; font-size:12px; }
-    .touch-controls { display:none; position:absolute; inset:auto 14px 14px; align-items:flex-end; justify-content:space-between; gap:16px; z-index:4; pointer-events:none; }
+
+    /* VRChat Mobile Touch Controls Overlay */
+    .touch-controls {
+      display:none; position:absolute;
+      left:max(18px,env(safe-area-inset-left)); right:max(18px,env(safe-area-inset-right));
+      bottom:max(72px,calc(env(safe-area-inset-bottom) + 64px));
+      align-items:flex-end; justify-content:space-between; gap:16px;
+      z-index:5; pointer-events:none;
+    }
     .touch-controls.visible { display:flex; }
-    .joystick { width:124px; height:124px; flex:0 0 124px; border:1px solid #9fb4d366; border-radius:50%; background:#132033b8; position:relative; touch-action:none; pointer-events:auto; }
-    .joystick:before { content:""; position:absolute; inset:25%; border:1px solid #9fb4d344; border-radius:50%; }
-    .stick { position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px; border-radius:50%; background:#b9d7ff; box-shadow:0 2px 14px #0008; transform:translate(var(--stick-x,0px),var(--stick-y,0px)); pointer-events:none; }
-    .touch-actions { display:flex; flex-direction:column; gap:8px; align-items:flex-end; pointer-events:auto; }
-    .touch-actions button { min-width:76px; padding:11px 14px; background:#14243bdc; border-color:#9fb4d366; touch-action:manipulation; }
-    .touch-actions button.active { background:#315b87; border-color:#b9d7ff; }
+
+    /* Left virtual thumbstick with outer sprint ring */
+    .joystick {
+      width:132px; height:132px; flex:0 0 132px; border-radius:50%; position:relative;
+      background:radial-gradient(circle, rgba(255,255,255,.06) 0%, rgba(15,23,42,.42) 68%, rgba(148,163,184,.18) 100%);
+      border:1.5px solid rgba(255,255,255,.26);
+      backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+      box-shadow:0 8px 32px rgba(0,0,0,.35), inset 0 0 18px rgba(255,255,255,.05);
+      touch-action:none; pointer-events:auto;
+    }
+    .joystick:before {
+      content:""; position:absolute; inset:20%; border-radius:50%;
+      border:1px dashed rgba(255,255,255,.22);
+    }
+    .joystick.sprinting { border-color:rgba(96,165,250,.85); box-shadow:0 0 22px rgba(59,130,246,.45), inset 0 0 18px rgba(96,165,250,.18); }
+    .stick {
+      position:absolute; left:50%; top:50%; width:50px; height:50px; margin:-25px; border-radius:50%;
+      background:radial-gradient(circle at 35% 30%, #ffffff, #cbd5e1 75%);
+      border:1px solid rgba(255,255,255,.9);
+      box-shadow:0 4px 16px rgba(0,0,0,.45), 0 0 12px rgba(186,230,253,.35);
+      transform:translate(var(--stick-x,0px),var(--stick-y,0px));
+      pointer-events:none;
+    }
+    .joystick.sprinting .stick { background:radial-gradient(circle at 35% 30%, #e0f2fe, #60a5fa 80%); }
+
+    /* Right circular VRChat action arc (Run / Fly / Stand) */
+    .touch-actions {
+      position:relative; width:136px; height:136px; pointer-events:none;
+    }
+    .touch-actions button {
+      pointer-events:auto; position:absolute; width:56px; height:56px; padding:0;
+      border-radius:50%; display:grid; place-items:center;
+      font-size:12px; font-weight:600; letter-spacing:.01em;
+      background:rgba(15,23,42,.56); border:1.5px solid rgba(255,255,255,.24);
+      box-shadow:0 6px 20px rgba(0,0,0,.35);
+      touch-action:manipulation;
+    }
+    .touch-actions button.active {
+      background:rgba(59,130,246,.72); border-color:#bfdbfe; color:#fff;
+      box-shadow:0 0 18px rgba(59,130,246,.55);
+    }
+    #fly   { right:6px; top:4px; }
+    #run   { left:10px; bottom:18px; }
+    #stand { right:6px; bottom:6px; }
+
+    /* Slim floating bottom HUD pill bar */
+    footer {
+      position:absolute; left:50%; bottom:max(12px,env(safe-area-inset-bottom));
+      transform:translateX(-50%); z-index:6;
+      display:flex; align-items:center; gap:6px; flex-wrap:nowrap;
+      max-width:calc(100% - 20px); overflow-x:auto;
+      padding:6px 8px; border-radius:999px;
+      background:rgba(12,18,28,.58); border:1px solid rgba(255,255,255,.15);
+      backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    }
+    footer button { white-space:nowrap; padding:7px 12px; font-size:12px; border-color:rgba(255,255,255,.12); background:rgba(30,41,59,.5); }
+    .stream-modes { display:flex; align-items:center; gap:5px; }
+    .stream-modes button[aria-pressed="true"] { border-color:#93c5fd; background:rgba(37,99,235,.68); color:#fff; }
+    .muted { display:none; }
+
     body.control-enabled .stage, body.control-enabled #video { touch-action:none; }
+
     @media (max-width:520px) {
-      .touch-controls { inset:auto 10px 10px; }
+      .joystick { width:116px; height:116px; flex-basis:116px; }
+      .stick { width:44px; height:44px; margin:-22px; }
+      .touch-actions { width:124px; height:124px; }
+      .touch-actions button { width:50px; height:50px; font-size:11px; }
+    }
+    @media (orientation:landscape) and (max-height:520px) {
+      .touch-controls { bottom:max(58px,calc(env(safe-area-inset-bottom) + 52px)); }
       .joystick { width:108px; height:108px; flex-basis:108px; }
-      .touch-actions button { min-width:68px; padding:10px 12px; font-size:13px; }
     }
   </style>
   <script src="../config.js"></script>
 </head>
 <body>
   <main>
-    <header><span class="brand">InRealm Live</span><span id="status">Connecting…</span></header>
+    <header>
+      <span class="brand">InRealm Live</span>
+      <span id="status">Connecting…</span>
+    </header>
     <section class="stage">
       <video id="video" autoplay playsinline muted></video>
       <div class="overlay" id="waiting"><div class="panel"><strong>Connecting to stream</strong><p id="waitingText">Securing your viewing session…</p></div></div>

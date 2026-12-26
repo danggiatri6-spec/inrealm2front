@@ -270,6 +270,7 @@ function stopMove(sendNeutral = false) {
   moveVector = { x: 0, y: 0 };
   if (joystick) joystick.style.setProperty("--stick-x", "0px");
   if (joystick) joystick.style.setProperty("--stick-y", "0px");
+  if (joystick) joystick.classList.remove("sprinting");
   if (sendNeutral && controlAllowed) emitMove();
 }
 
@@ -284,6 +285,7 @@ function updateJoystick(event) {
   const x = dx * scale;
   const y = dy * scale;
   moveVector = { x: Math.max(-1, Math.min(1, x / radius)), y: Math.max(-1, Math.min(1, -y / radius)) };
+  joystick.classList.toggle("sprinting", Math.hypot(moveVector.x, moveVector.y) > 0.85);
   joystick.style.setProperty("--stick-x", x + "px");
   joystick.style.setProperty("--stick-y", y + "px");
 }
