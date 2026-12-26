@@ -202,7 +202,7 @@ function sendViewport() {
   // This keeps the Viewer render window and WebRTC encoder modest on phones.
   const scale = Math.min(1, 1280 / Math.max(width, height));
   width = Math.max(320, Math.floor(width * scale / 2) * 2);
-  height = Math.max(320, Math.floor(height * scale / 2) * 2);
+  height = Math.max(180, Math.floor(height * scale / 2) * 2);
   send("set_viewport", { width, height });
 }
 
