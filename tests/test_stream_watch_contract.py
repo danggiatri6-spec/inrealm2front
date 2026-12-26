@@ -76,7 +76,9 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('id="chatForm"', html)
         self.assertIn('id="chatInput"', html)
         self.assertIn('chatPanel.classList.toggle("visible", mode === "text_only")', script)
-        self.assertIn('sendControl("send_chat"', script)
+        self.assertIn('sendChatControl({ channel: "local", target_id: "", text })', script)
+        chat_sender = script[script.index("function sendChatControl"):script.index("function setControlAllowed")]
+        self.assertNotIn("controlAllowed", chat_sender)
         self.assertIn('payload.event_type === "chat_event"', script)
         self.assertIn("function appendChatMessage(message)", script)
         self.assertIn("body.textContent = message.text", script)
