@@ -610,6 +610,7 @@ function connectSignal() {
 }
 
 let roomRetryTimer = null;
+let roomPassword = "";
 
 async function start() {
   const oneTimeTicket = readTicket();
@@ -624,14 +625,25 @@ async function start() {
     return;
   }
   setWaiting(isPermanentRoom ? "Connecting to your PC stream…" : "Redeeming your one-time viewing ticket…");
-  const response = await fetch(apiOrigin + "/api/v1/stream/tickets/" + encodeURIComponent(credentialToken) + "/redeem", {
+  const fetchInit = {
     method: "POST",
-    headers: { "Accept": "application/json" },
+    headers: { "Accept": "application/json", ...(roomPassword ? { "Content-Type": "application/json" } : {}) },
+    ...(roomPassword ? { body: JSON.stringify({ password: roomPassword }) } : {}),
     cache: "no-store",
     credentials: "omit",
     redirect: "error"
-  });
+  };
+  const response = await fetch(apiOrigin + "/api/v1/stream/tickets/" + encodeURIComponent(credentialToken) + "/redeem", fetchInit);
   if (!response.ok) {
+    if (isPermanentRoom && response.status === 401) {
+      const entered = window.prompt(roomPassword ? "密码不正确，请重新输入观看密码：" : "请输入 PC 端设定的观看密码：");
+      if (entered && entered.length >= 4) {
+        roomPassword = entered;
+        return start();
+      }
+      fail("Password required to join this stream.");
+      return;
+    }
     if (isPermanentRoom && (response.status === 404 || response.status === 410)) {
       setStatus("Waiting for PC");
       setWaiting("PC stream is offline. Waiting for Sidecar to start…");
