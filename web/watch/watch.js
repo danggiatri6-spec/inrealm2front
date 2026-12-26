@@ -7,6 +7,7 @@ const errorBox = $("error");
 const errorText = $("errorText");
 const playButton = $("play");
 const audioButton = $("audio");
+const microphoneButton = $("microphone");
 const frozenFrame = $("frozenFrame");
 const modeButtons = { video: $("modeVideo"), voice_only: $("modeVoice"), text_only: $("modeText") };
 const touchControls = $("touchControls");
@@ -80,6 +81,9 @@ let iceServers = [];
 let sessionId = "";
 let socket = null;
 let peer = null;
+let audioSender = null;
+let audioUplinkAvailable = false;
+let microphoneStream = null;
 let heartbeatTimer = null;
 let reconnectTimer = null;
 let reconnectDelay = 500;
@@ -220,11 +224,13 @@ if (chatForm) {
 
 function setStreamMode(mode) {
   if (!Object.hasOwn(modeButtons, mode) || mode === streamMode) return;
+  if (mode !== "voice_only") stopMicrophone();
   if (mode !== "video") captureFrozenFrame();
   streamMode = mode;
   updateModeButtons();
   if (chatPanel) chatPanel.classList.toggle("visible", mode === "text_only");
   send("set_mode", { mode });
+  updateMicrophoneButton();
   if (mode === "video") {
     setStatus("Resuming video…");
     waitForFreshVideoFrame();
@@ -268,7 +274,27 @@ function scheduleViewportUpdate() {
   viewportTimer = setTimeout(sendViewport, 300);
 }
 
+function stopMicrophone() {
+  if (audioSender) audioSender.replaceTrack(null).catch(() => {});
+  if (microphoneStream) {
+    for (const track of microphoneStream.getTracks()) track.stop();
+    microphoneStream = null;
+  }
+  if (microphoneButton) microphoneButton.textContent = "Enable mic";
+}
+
+function updateMicrophoneButton() {
+  if (!microphoneButton) return;
+  microphoneButton.disabled = !audioUplinkAvailable || !peer || streamMode !== "voice_only";
+  microphoneButton.textContent = microphoneStream ? "Disable mic" : "Enable mic";
+  microphoneButton.title = microphoneButton.disabled
+    ? "Two-way voice and Voice mode must be available first"
+    : "Microphone is opt-in and only sent in Voice mode";
+}
+
 function closePeer() {
+  stopMicrophone();
+  audioSender = null;
   remoteDescriptionReady = false;
   pendingCandidates = [];
   if (peer) {
@@ -287,7 +313,8 @@ async function ensurePeer() {
   if (peer) return peer;
   peer = new RTCPeerConnection({ iceServers });
   peer.addTransceiver("video", { direction: "recvonly" });
-  peer.addTransceiver("audio", { direction: "recvonly" });
+  const audioTransceiver = peer.addTransceiver("audio", { direction: "sendrecv" });
+  audioSender = audioTransceiver.sender;
   peer.onicecandidate = (event) => {
     if (event.candidate) send("ice", { candidate: event.candidate.toJSON() });
     else send("ice", { candidate: null });
@@ -297,6 +324,7 @@ async function ensurePeer() {
     video.srcObject = stream;
     if (streamMode === "video") waitForFreshVideoFrame();
     audioButton.disabled = false;
+    updateMicrophoneButton();
     hideWaiting();
     setStatus("Live", "live");
     const attempt = video.play();
@@ -392,12 +420,14 @@ function connectSignal() {
           if (payload.event_type === "chat_event" && payload.data && typeof payload.data === "object") {
             appendChatMessage(payload.data);
           } else if (payload.event_type === "media_capabilities" && payload.data && typeof payload.data === "object") {
-            const voiceAvailable = payload.data.audio_downlink === true;
+            const voiceAvailable = payload.data.audio_downlink === true && payload.data.audio_uplink === true;
+            audioUplinkAvailable = payload.data.audio_uplink === true;
+            updateMicrophoneButton();
             if (modeButtons.voice_only) {
               modeButtons.voice_only.disabled = !voiceAvailable;
               modeButtons.voice_only.title = voiceAvailable
-                ? "Desktop audio playback only; phone microphone uplink is not available yet"
-                : "Voice audio is not configured on the desktop";
+                ? "Two-way voice is available"
+                : "Two-way voice requires desktop audio and a configured microphone return path";
             }
           }
           break;
@@ -575,6 +605,27 @@ for (const [mode, button] of Object.entries(modeButtons)) {
 }
 window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
 window.addEventListener("orientationchange", scheduleViewportUpdate, { passive: true });
+
+microphoneButton?.addEventListener("click", async () => {
+  if (!audioUplinkAvailable || !audioSender || streamMode !== "voice_only") return;
+  if (microphoneStream) {
+    stopMicrophone();
+    updateMicrophoneButton();
+    return;
+  }
+  try {
+    microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    const track = microphoneStream.getAudioTracks()[0];
+    if (!track) throw new Error("No microphone track was provided by the browser.");
+    await audioSender.replaceTrack(track);
+    updateMicrophoneButton();
+    setStatus("Microphone enabled", "live");
+  } catch (error) {
+    stopMicrophone();
+    updateMicrophoneButton();
+    setStatus(error?.name === "NotAllowedError" ? "Microphone permission denied" : "Microphone unavailable");
+  }
+});
 
 audioButton.addEventListener("click", async () => {
   video.muted = !video.muted;
