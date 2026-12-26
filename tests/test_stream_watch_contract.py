@@ -44,6 +44,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
     def test_watch_page_reports_real_mobile_viewport_and_orientation_changes(self):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn('send("set_viewport", { width, height })', script)
+        self.assertIn('1280 / Math.max(width, height)', script)
         self.assertIn('window.addEventListener("orientationchange"', script)
         self.assertIn('window.addEventListener("resize"', script)
         self.assertIn("window.devicePixelRatio", script)
