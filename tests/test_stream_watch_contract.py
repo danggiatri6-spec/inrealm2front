@@ -133,6 +133,16 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('if (mode !== "voice_only") stopMicrophone()', script)
         self.assertNotIn("getUserMedia({ audio: true", script[:script.index('microphoneButton?.addEventListener("click"')])
 
+    def test_signaling_reconnect_discards_stale_peer_and_resets_viewport_cache(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        close_start = script.index("socket.onclose = (event) =>")
+        close_end = script.index("\n  socket.onerror", close_start)
+        close_handler = script[close_start:close_end]
+        self.assertIn("closePeer()", close_handler)
+        self.assertIn("setControlAllowed(false)", close_handler)
+        self.assertIn('lastViewportKey = ""', close_handler)
+        self.assertLess(close_handler.index("closePeer()"), close_handler.index("scheduleReconnect()"))
+
     def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
         html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
         self.assertIn('data-page="region-owners"', html)
