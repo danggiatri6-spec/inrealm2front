@@ -289,7 +289,7 @@ function stopMicrophone() {
 
 function updateMicrophoneButton() {
   if (!microphoneButton) return;
-  microphoneButton.disabled = !audioUplinkAvailable || !peer || streamMode !== "voice_only";
+  microphoneButton.disabled = !audioUplinkAvailable || !peer || streamMode !== "voice_only" || microphonePending;
   microphoneButton.textContent = microphoneStream ? "Disable mic" : "Enable mic";
   microphoneButton.title = microphoneButton.disabled
     ? "Two-way voice and Voice mode must be available first"
