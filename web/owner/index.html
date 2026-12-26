@@ -890,10 +890,6 @@
     }
 
 
-        status.textContent = '连接失败：' + (error instanceof Error ? error.message : String(error));
-      }
-    }
-
     async function connectImagoScenes() {
       const status = document.getElementById('imagoBridgeStatus');
       const body = document.getElementById('imagoScenesTableBody');
@@ -1198,7 +1194,7 @@
     }
 
     async function revokeSceneAvatarAccess(sceneId, avatarUuid) {
-      if (!confirm('Revoke this Avatar\\'s access to the selected scene?')) return;
+      if (!confirm('Revoke this Avatar\'s access to the selected scene?')) return;
       try {
         await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/avatar-grants/${encodeURIComponent(avatarUuid)}`, {
           method: 'DELETE',
