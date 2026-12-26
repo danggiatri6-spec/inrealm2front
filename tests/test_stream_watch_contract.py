@@ -150,6 +150,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn("async function handleOffer(payload, expectedSocket = socket)", script)
         self.assertIn("async function addRemoteCandidate(candidate, expectedSocket = socket)", script)
         self.assertIn("if (socket !== expectedSocket || peer !== pc) return;", script)
+        self.assertIn("} catch (error) {\n      if (socket !== currentSocket) return;", script)
         close_start = script.index("currentSocket.onclose = (event) =>")
         close_end = script.index("\n  currentSocket.onerror", close_start)
         self.assertIn("if (socket !== currentSocket) return;", script[close_start:close_end])
