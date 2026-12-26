@@ -10,6 +10,8 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn('src="../config.js"', html)
+        self.assertIn('content="https://inrealm2-api.onrender.com"', html)
+        self.assertNotIn('content="http://127.0.0.1:8000"', html)
         self.assertIn('new URLSearchParams(location.hash.slice(1))', script)
         self.assertIn('params.get("t")', script)
         self.assertIn('history.replaceState', script)
