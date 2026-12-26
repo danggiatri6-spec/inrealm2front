@@ -109,6 +109,11 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('payload.data.audio_downlink === true && payload.data.audio_uplink === true', script)
         self.assertIn('audioUplinkAvailable = payload.data.audio_uplink === true', script)
         self.assertIn('modeButtons.voice_only.disabled = !voiceAvailable', script)
+        self.assertIn('if (modeButtons.voice_only) modeButtons.voice_only.disabled = true', script)
+        self.assertIn('modeButtons[mode]?.disabled', script)
+        close_peer = script[script.index("function closePeer()"):script.index("async function ensurePeer()")]
+        self.assertIn("audioUplinkAvailable = false", close_peer)
+        self.assertIn("modeButtons.voice_only.disabled = true", close_peer)
         self.assertIn("Two-way voice requires desktop audio and a configured microphone return path", script)
 
     def test_phone_microphone_is_explicitly_opt_in_and_stopped_outside_voice_mode(self):
