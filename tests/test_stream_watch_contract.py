@@ -75,6 +75,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn("height & ~1", script)
         self.assertIn('send("set_viewport", viewport)', script)
         self.assertIn('window.addEventListener("orientationchange"', script)
+        self.assertIn("Math.max(180, Math.min(1920, Math.floor(rect.height)))", script)
         self.assertIn('window.addEventListener("resize"', script)
 
     def test_text_only_mode_exposes_chat_and_routes_messages(self):
