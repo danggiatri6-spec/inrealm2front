@@ -143,6 +143,23 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('lastViewportKey = ""', close_handler)
         self.assertLess(close_handler.index("closePeer()"), close_handler.index("scheduleReconnect()"))
 
+    def test_terminal_signaling_shutdown_stops_media_and_timers(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        shutdown_start = script.index("function shutdownRealtime()")
+        shutdown_end = script.index("\n}", shutdown_start) + 2
+        shutdown = script[shutdown_start:shutdown_end]
+        self.assertIn("clearInterval(heartbeatTimer)", shutdown)
+        self.assertIn("clearTimeout(viewportTimer)", shutdown)
+        self.assertIn("clearTimeout(reconnectTimer)", shutdown)
+        self.assertIn("closePeer()", shutdown)
+        self.assertIn("setControlAllowed(false)", shutdown)
+        self.assertIn('case "viewers_revoked":\n          terminal = true;\n          shutdownRealtime();', script)
+        self.assertIn('case "session_ended":\n          terminal = true;\n          shutdownRealtime();', script)
+        close_start = script.index("socket.onclose = (event) =>")
+        close_end = script.index("\n  socket.onerror", close_start)
+        close_handler = script[close_start:close_end]
+        self.assertIn("if (terminal) {\n      shutdownRealtime();\n      return;", close_handler)
+
     def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
         html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
         self.assertIn('data-page="region-owners"', html)
