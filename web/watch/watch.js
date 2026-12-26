@@ -514,6 +514,7 @@ function connectSignal() {
           break;
       }
     } catch (error) {
+      if (socket !== currentSocket) return;
       terminal = true;
       shutdownRealtime();
       fail(error?.message || "Unable to establish the media connection.");
