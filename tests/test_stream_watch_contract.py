@@ -1,0 +1,85 @@
+import pathlib
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class MobileStreamWatchPageContractTests(unittest.TestCase):
+    def test_watch_page_is_present_and_uses_fragment_ticket(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('src="../config.js"', html)
+        self.assertIn('new URLSearchParams(location.hash.slice(1))', script)
+        self.assertIn('params.get("t")', script)
+        self.assertIn('history.replaceState', script)
+
+    def test_watch_page_redeems_ticket_and_never_uses_privileged_owner_key(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn("/api/v1/stream/tickets/", script)
+        self.assertIn("/redeem", script)
+        self.assertIn('credentials: "omit"', script)
+        self.assertNotIn("localStorage", script)
+        self.assertNotIn("X-API-Key", script)
+        self.assertNotIn("X-InRealm-Stream-Publisher", script)
+
+    def test_signaling_origin_is_pinned_and_media_is_receive_only(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn("trustedSignalingUrl", script)
+        self.assertIn("new RTCPeerConnection({ iceServers })", script)
+        self.assertIn('{ direction: "recvonly" }', script)
+        self.assertIn('send("hello", { role: "watcher", credential: viewCredential })', script)
+        self.assertIn('send("answer"', script)
+        self.assertIn('send("ice"', script)
+
+    def test_mobile_controls_are_opt_in_and_use_allowlisted_commands(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('id="touchControls"', html)
+        self.assertIn('id="joystick"', html)
+        self.assertIn('id="run"', html)
+        self.assertIn('id="fly"', html)
+        self.assertIn('setControlAllowed(Boolean(data.allow_control))', script)
+        self.assertIn('case "control_state"', script)
+        self.assertIn('sendControl("move"', script)
+        self.assertIn('sendControl("camera"', script)
+        self.assertIn('sendControl("tap_pick"', script)
+        self.assertIn("function videoPoint(event)", script)
+        self.assertIn('stopMove(true)', script)
+        self.assertIn('control-enabled', script)
+
+    def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
+        html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
+        self.assertIn('data-page="region-owners"', html)
+        self.assertIn('id="regionOwnerProvisioningKey"', html)
+        self.assertIn("X-InRealm-Provisioning-Key", html)
+        self.assertIn("/api/v1/admin/owners/region-owner-grants", html)
+        self.assertIn("function createRegionOwnerGrant()", html)
+        self.assertIn("function revokeRegionOwnerGrant()", html)
+        self.assertIn("exact SL Region name/corner", html)
+        self.assertIn("does not use the regular Owner API key", html)
+
+    def test_owner_console_manages_scene_specific_avatar_grants(self):
+        html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
+        self.assertIn('data-page="scene-avatar-grants"', html)
+        self.assertIn('id="sceneAvatarGrantScene"', html)
+        self.assertIn('id="sceneAvatarGrantUuid"', html)
+        self.assertIn('id="sceneAvatarGrantRows"', html)
+        self.assertIn("/avatar-grants/", html)
+        self.assertIn("function loadSceneAvatarGrants()", html)
+        self.assertIn("function grantSceneAvatarAccess()", html)
+        self.assertIn("function revokeSceneAvatarAccess(sceneId, avatarUuid)", html)
+        self.assertIn("One Avatar may be granted access to multiple scenes", html)
+
+    def test_waiting_overlay_is_hidden_after_media_connects(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn(".overlay {", html)
+        self.assertIn("display:none", html)
+        self.assertIn(".overlay.visible { display:grid; }", html)
+        self.assertIn('waiting.classList.remove("visible")', script)
+        self.assertIn('waiting.classList.add("visible")', script)
+
+
+if __name__ == "__main__":
+    unittest.main()
