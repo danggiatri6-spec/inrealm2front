@@ -95,6 +95,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('payload.event_type === "media_capabilities"', script)
         self.assertIn('payload.data.audio_downlink === true', script)
         self.assertIn('modeButtons.voice_only.disabled = !voiceAvailable', script)
+        self.assertIn("phone microphone uplink is not available yet", script)
 
     def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
         html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
