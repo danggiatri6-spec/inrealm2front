@@ -13,11 +13,16 @@
 (function () {
   const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
   const LOCAL_API = "http://127.0.0.1:8000";
+  const KNOWN_API_ORIGINS = {
+    "inrealm2-web.onrender.com": "https://inrealm2-api.onrender.com",
+  };
 
   const loc = window.location || {};
   const isHttp = loc.protocol === "http:" || loc.protocol === "https:";
   const isLocalHost = !isHttp || LOCAL_HOSTS.indexOf(loc.hostname) !== -1;
-  const defaultApi = isLocalHost ? LOCAL_API : loc.origin;
+  const defaultApi = isLocalHost
+    ? LOCAL_API
+    : (KNOWN_API_ORIGINS[loc.hostname] || loc.origin);
 
   function toBareOrigin(value) {
     if (typeof value !== "string") return null;

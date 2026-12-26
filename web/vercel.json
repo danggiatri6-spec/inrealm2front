@@ -3,6 +3,10 @@
     {
       "source": "/preview/:ticket",
       "destination": "/viewer/index.html"
+    },
+    {
+      "source": "/watch",
+      "destination": "/watch/index.html"
     }
   ]
 }
