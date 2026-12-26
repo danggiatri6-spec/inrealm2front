@@ -84,6 +84,7 @@ let iceServers = [];
 let sessionId = "";
 let socket = null;
 let peer = null;
+let remoteMediaStream = null;
 let audioSender = null;
 let audioUplinkAvailable = false;
 let microphoneStream = null;
@@ -377,6 +378,7 @@ function closePeer() {
     peer = null;
   }
   video.srcObject = null;
+  remoteMediaStream = null;
   audioButton.disabled = true;
   audioButton.textContent = "Unmute";
 }
@@ -392,7 +394,9 @@ async function ensurePeer() {
     else send("ice", { candidate: null });
   };
   peer.ontrack = (event) => {
-    const stream = event.streams?.[0] || new MediaStream([event.track]);
+    const stream = event.streams?.[0] || remoteMediaStream || new MediaStream();
+    if (!stream.getTracks().includes(event.track)) stream.addTrack(event.track);
+    remoteMediaStream = stream;
     video.srcObject = stream;
     audioButton.disabled = false;
     updateMicrophoneButton();
