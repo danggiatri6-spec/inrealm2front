@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -8,69 +8,113 @@
   <meta name="robots" content="noindex,nofollow">
   <title>InRealm Live</title>
   <style>
-    :root { color-scheme: dark; font-family: system-ui,-apple-system,"Segoe UI",sans-serif; background:#05070b; color:#edf2f7; }
+    :root { color-scheme: dark; font-family: system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:#05070b; color:#edf2f7; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#05070b; }
     main { position:relative; width:100%; height:100%; display:flex; flex-direction:column; }
 
-    /* Edge-to-edge full-screen video stage (VRChat Mobile style) */
     .stage { position:relative; flex:1; min-height:0; display:grid; place-items:center; background:#000; overflow:hidden; }
     video { width:100%; height:100%; object-fit:contain; background:#000; }
     .freeze-frame { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; z-index:1; }
 
-    /* Floating glass header pill */
+    /* Floating glass top bar */
     header {
       position:absolute; top:max(10px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); right:max(12px,env(safe-area-inset-right));
-      z-index:6; display:flex; align-items:center; justify-content:space-between; pointer-events:none;
+      z-index:10; display:flex; align-items:center; gap:8px; pointer-events:none;
     }
     .brand {
       pointer-events:auto; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700; letter-spacing:.02em;
-      color:#dbeafe; background:rgba(12,18,28,.55); border:1px solid rgba(255,255,255,.16);
+      color:#dbeafe; background:rgba(12,18,28,.58); border:1px solid rgba(255,255,255,.16);
       backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
     }
+    .top-tools { display:flex; align-items:center; gap:6px; margin-left:auto; pointer-events:auto; }
+    .top-tools button { padding:6px 10px; font-size:11.5px; }
     #status {
-      pointer-events:auto; padding:6px 12px; border-radius:999px; font-size:12px; color:#cbd5e1;
-      background:rgba(12,18,28,.55); border:1px solid rgba(255,255,255,.16);
+      pointer-events:auto; padding:6px 11px; border-radius:999px; font-size:11.5px; color:#cbd5e1;
+      background:rgba(12,18,28,.58); border:1px solid rgba(255,255,255,.16);
       backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
     }
     #status:before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#64748b; margin-right:6px; vertical-align:middle; }
     #status.live:before { background:#34d399; box-shadow:0 0 10px #34d399; }
     #status.error:before { background:#fb7185; }
 
-    /* Overlays */
-    .overlay { position:absolute; inset:0; display:none; place-items:center; padding:24px; text-align:center; pointer-events:none; z-index:7; }
+    .overlay { position:absolute; inset:0; display:none; place-items:center; padding:24px; text-align:center; pointer-events:none; z-index:12; }
     .overlay.visible { display:grid; }
     .panel { max-width:420px; padding:20px 22px; border:1px solid rgba(255,255,255,.16); border-radius:18px; background:rgba(12,18,28,.88); backdrop-filter:blur(16px); box-shadow:0 16px 50px #0009; }
     .panel p { color:#b8c4d4; line-height:1.5; margin:8px 0 0; font-size:14px; }
     #error { display:none; }
     #error.visible { display:grid; }
 
-    /* Floating glass chat drawer */
+    /* Object Tap-Pick Popup Menu (Touch / Sit / Pay) */
+    .pick-menu {
+      position:absolute; z-index:11; left:50%; top:46%; transform:translate(-50%,-50%);
+      min-width:220px; max-width:min(300px,calc(100% - 32px)); padding:14px;
+      border-radius:18px; border:1px solid rgba(255,255,255,.22);
+      background:rgba(15,23,42,.88); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+      box-shadow:0 16px 44px rgba(0,0,0,.6); display:flex; flex-direction:column; gap:10px;
+    }
+    .pick-menu[hidden] { display:none; }
+    .pick-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .pick-title { font-size:13.5px; font-weight:700; color:#f8fafc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .pick-close { padding:4px 9px; font-size:12px; }
+    .pick-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .pick-actions button { padding:10px 6px; font-size:13px; font-weight:600; border-radius:12px; }
+    .pick-actions button.pay-btn { background:rgba(245,158,11,.24); border-color:rgba(251,191,36,.5); color:#fde68a; }
+
+    /* Chat & Friends Overlay (also expands to WeChat-style view in Text & Voice mode) */
     .chat-panel {
-      position:absolute; z-index:8; top:max(54px,calc(env(safe-area-inset-top) + 44px)); right:max(12px,env(safe-area-inset-right));
-      width:min(340px,calc(100% - 24px)); max-height:min(48%,380px); display:flex; flex-direction:column; gap:8px; padding:12px;
-      border:1px solid rgba(255,255,255,.18); border-radius:16px; background:rgba(11,18,32,.78);
-      backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 12px 40px #0008;
+      position:absolute; z-index:9; top:max(54px,calc(env(safe-area-inset-top) + 46px)); right:max(12px,env(safe-area-inset-right));
+      width:min(360px,calc(100% - 24px)); max-height:min(54%,420px);
+      display:flex; flex-direction:column; gap:8px; padding:12px;
+      border:1px solid rgba(255,255,255,.18); border-radius:16px; background:rgba(11,18,32,.84);
+      backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); box-shadow:0 12px 40px #0009;
     }
     .chat-panel[hidden] { display:none; }
-    .chat-messages { min-height:64px; max-height:220px; overflow:auto; display:flex; flex-direction:column; gap:6px; font-size:13px; }
-    .chat-message { overflow-wrap:anywhere; color:#e2e8f0; }
-    .chat-message strong { color:#93c5fd; margin-right:6px; }
-    .chat-compose { display:flex; gap:6px; }
-    .chat-compose input { min-width:0; flex:1; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:rgba(15,23,42,.85); color:#edf2f7; padding:8px 14px; font:inherit; font-size:13px; }
-    .chat-compose button { padding:8px 14px; font-size:13px; }
+    body.wechat-mode .chat-panel {
+      inset:0; width:100%; height:100%; max-height:none; border-radius:0; border:none;
+      background:#111827; padding:max(56px,calc(env(safe-area-inset-top) + 48px)) 14px max(78px,calc(env(safe-area-inset-bottom) + 70px));
+      z-index:8;
+    }
+    .chat-header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,.08); }
+    .chat-target { font-size:13px; font-weight:700; color:#e2e8f0; }
+    .chat-tabs { display:flex; gap:6px; }
+    .chat-tabs button { padding:5px 10px; font-size:11.5px; }
+    .chat-tabs button[aria-pressed="true"] { background:#07c160; border-color:#34d399; color:#042f1a; font-weight:700; }
 
-    /* Floating glass buttons */
+    .friends-list { display:flex; flex-direction:column; gap:6px; overflow:auto; max-height:240px; }
+    .friends-list[hidden] { display:none; }
+    body.wechat-mode .friends-list { flex:1; max-height:none; }
+    .friend-row {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      padding:9px 12px; border-radius:12px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08);
+      cursor:pointer; text-align:left; width:100%;
+    }
+    .friend-dot { width:8px; height:8px; border-radius:50%; background:#64748b; display:inline-block; margin-right:8px; }
+    .friend-dot.online { background:#07c160; box-shadow:0 0 8px #07c160; }
+
+    .chat-messages { min-height:72px; max-height:220px; overflow:auto; display:flex; flex-direction:column; gap:8px; font-size:13.5px; }
+    body.wechat-mode .chat-messages { flex:1; max-height:none; padding:6px 2px; }
+    .chat-message {
+      max-width:86%; padding:8px 12px; border-radius:14px; background:#1f2937; color:#f1f5f9;
+      overflow-wrap:anywhere; align-self:flex-start; line-height:1.45;
+    }
+    .chat-message.self { align-self:flex-end; background:#07c160; color:#052e16; }
+    .chat-message strong { color:#93c5fd; margin-right:6px; font-size:12px; }
+    .chat-message.self strong { color:#064e3b; }
+    .chat-compose { display:flex; gap:6px; }
+    .chat-compose input { min-width:0; flex:1; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:#1f2937; color:#f8fafc; padding:9px 14px; font:inherit; font-size:13.5px; }
+    .chat-compose button { padding:8px 14px; font-size:13px; background:#07c160; border-color:#34d399; color:#042f1a; font-weight:700; }
+
     button {
       border:1px solid rgba(255,255,255,.18); border-radius:999px;
-      background:rgba(15,23,42,.62); color:#f1f5f9;
+      background:rgba(15,23,42,.64); color:#f1f5f9;
       backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
-      padding:8px 14px; font:inherit; font-size:12.5px; font-weight:500; cursor:pointer;
+      padding:8px 13px; font:inherit; font-size:12.5px; font-weight:500; cursor:pointer;
       transition:transform .08s ease, background .15s ease, border-color .15s ease;
     }
     button:active:not(:disabled) { transform:scale(.95); }
     button:disabled { opacity:.42; cursor:default; }
-    #play { display:none; position:absolute; z-index:9; pointer-events:auto; padding:12px 24px; font-size:15px; font-weight:600; background:rgba(37,99,235,.85); border-color:#93c5fd; }
+    #play { display:none; position:absolute; z-index:13; pointer-events:auto; padding:12px 24px; font-size:15px; font-weight:600; background:rgba(37,99,235,.88); border-color:#93c5fd; }
     #play.visible { display:inline-block; }
 
     /* VRChat Mobile Touch Controls Overlay */
@@ -82,8 +126,8 @@
       z-index:5; pointer-events:none;
     }
     .touch-controls.visible { display:flex; }
+    body.wechat-mode .touch-controls { display:none !important; }
 
-    /* Left virtual thumbstick with outer sprint ring */
     .joystick {
       width:132px; height:132px; flex:0 0 132px; border-radius:50%; position:relative;
       background:radial-gradient(circle, rgba(255,255,255,.06) 0%, rgba(15,23,42,.42) 68%, rgba(148,163,184,.18) 100%);
@@ -92,10 +136,7 @@
       box-shadow:0 8px 32px rgba(0,0,0,.35), inset 0 0 18px rgba(255,255,255,.05);
       touch-action:none; pointer-events:auto;
     }
-    .joystick:before {
-      content:""; position:absolute; inset:20%; border-radius:50%;
-      border:1px dashed rgba(255,255,255,.22);
-    }
+    .joystick:before { content:""; position:absolute; inset:20%; border-radius:50%; border:1px dashed rgba(255,255,255,.22); }
     .joystick.sprinting { border-color:rgba(96,165,250,.85); box-shadow:0 0 22px rgba(59,130,246,.45), inset 0 0 18px rgba(96,165,250,.18); }
     .stick {
       position:absolute; left:50%; top:50%; width:50px; height:50px; margin:-25px; border-radius:50%;
@@ -107,52 +148,38 @@
     }
     .joystick.sprinting .stick { background:radial-gradient(circle at 35% 30%, #e0f2fe, #60a5fa 80%); }
 
-    /* Right circular VRChat action arc (Run / Fly / Stand) */
-    .touch-actions {
-      position:relative; width:136px; height:136px; pointer-events:none;
-    }
+    /* Right 2-button Fly / Land cluster */
+    .touch-actions { display:flex; flex-direction:column; gap:12px; align-items:flex-end; pointer-events:auto; }
     .touch-actions button {
-      pointer-events:auto; position:absolute; width:56px; height:56px; padding:0;
-      border-radius:50%; display:grid; place-items:center;
-      font-size:12px; font-weight:600; letter-spacing:.01em;
-      background:rgba(15,23,42,.56); border:1.5px solid rgba(255,255,255,.24);
-      box-shadow:0 6px 20px rgba(0,0,0,.35);
-      touch-action:manipulation;
+      width:60px; height:60px; padding:0; border-radius:50%; display:grid; place-items:center;
+      font-size:13px; font-weight:700;
+      background:rgba(15,23,42,.58); border:1.5px solid rgba(255,255,255,.26);
+      box-shadow:0 6px 20px rgba(0,0,0,.38); touch-action:manipulation;
     }
-    .touch-actions button.active {
-      background:rgba(59,130,246,.72); border-color:#bfdbfe; color:#fff;
-      box-shadow:0 0 18px rgba(59,130,246,.55);
-    }
-    #fly   { right:6px; top:4px; }
-    #run   { left:10px; bottom:18px; }
-    #stand { right:6px; bottom:6px; }
+    .touch-actions button.active { background:rgba(59,130,246,.76); border-color:#bfdbfe; color:#fff; box-shadow:0 0 18px rgba(59,130,246,.55); }
+    #run { display:none; }
 
     /* Slim floating bottom HUD pill bar */
     footer {
-      position:absolute; left:50%; bottom:max(12px,env(safe-area-inset-bottom));
-      transform:translateX(-50%); z-index:6;
+      position:absolute; left:50%; bottom:max(10px,env(safe-area-inset-bottom));
+      transform:translateX(-50%); z-index:10;
       display:flex; align-items:center; gap:6px; flex-wrap:nowrap;
-      max-width:calc(100% - 20px); overflow-x:auto;
+      max-width:calc(100% - 16px); overflow-x:auto;
       padding:6px 8px; border-radius:999px;
-      background:rgba(12,18,28,.58); border:1px solid rgba(255,255,255,.15);
+      background:rgba(12,18,28,.64); border:1px solid rgba(255,255,255,.15);
       backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
     }
-    footer button { white-space:nowrap; padding:7px 12px; font-size:12px; border-color:rgba(255,255,255,.12); background:rgba(30,41,59,.5); }
+    footer button { white-space:nowrap; padding:7px 11px; font-size:12px; border-color:rgba(255,255,255,.12); background:rgba(30,41,59,.55); }
     .stream-modes { display:flex; align-items:center; gap:5px; }
-    .stream-modes button[aria-pressed="true"] { border-color:#93c5fd; background:rgba(37,99,235,.68); color:#fff; }
+    .stream-modes button[aria-pressed="true"] { border-color:#93c5fd; background:rgba(37,99,235,.72); color:#fff; }
+    #chatToggle[aria-pressed="true"] { border-color:#34d399; background:rgba(7,193,96,.72); color:#042f1a; font-weight:700; }
     .muted { display:none; }
 
     body.control-enabled .stage, body.control-enabled #video { touch-action:none; }
-
     @media (max-width:520px) {
       .joystick { width:116px; height:116px; flex-basis:116px; }
       .stick { width:44px; height:44px; margin:-22px; }
-      .touch-actions { width:124px; height:124px; }
-      .touch-actions button { width:50px; height:50px; font-size:11px; }
-    }
-    @media (orientation:landscape) and (max-height:520px) {
-      .touch-controls { bottom:max(58px,calc(env(safe-area-inset-bottom) + 52px)); }
-      .joystick { width:108px; height:108px; flex-basis:108px; }
+      .touch-actions button { width:54px; height:54px; font-size:12px; }
     }
   </style>
   <script src="../config.js"></script>
@@ -160,21 +187,49 @@
 <body>
   <main>
     <header>
-      <span class="brand">InRealm Live</span>
-      <span id="status">Connecting…</span>
+      <span class="brand">InRealm</span>
+      <div class="top-tools">
+        <button id="orientToggle" type="button" title="切换横竖屏">横竖屏</button>
+        <button id="fullscreenToggle" type="button" title="全屏 / 退出全屏">全屏</button>
+        <span id="status">Connecting…</span>
+      </div>
     </header>
     <section class="stage">
       <video id="video" autoplay playsinline muted></video>
       <div class="overlay" id="waiting"><div class="panel"><strong>Connecting to stream</strong><p id="waitingText">Securing your viewing session…</p></div></div>
       <div class="overlay" id="error"><div class="panel"><strong>Stream unavailable</strong><p id="errorText"></p></div></div>
       <button id="play" type="button">Tap to play</button>
+
+      <!-- Tap-Pick Object Menu -->
+      <div class="pick-menu" id="pickMenu" hidden>
+        <div class="pick-head">
+          <span class="pick-title" id="pickTitle">Object</span>
+          <button class="pick-close" id="pickClose" type="button">✕</button>
+        </div>
+        <div class="pick-actions" id="pickActions">
+          <button type="button" data-action="touch">Touch</button>
+          <button type="button" data-action="sit">Sit</button>
+          <button type="button" class="pay-btn" data-action="pay">Pay</button>
+        </div>
+      </div>
+
+      <!-- Chat / Friends / WeChat-style Text & Voice Panel -->
       <section class="chat-panel" id="chatPanel" aria-label="Nearby text chat" hidden>
+        <div class="chat-header">
+          <span class="chat-target" id="chatTarget">附近聊天 (Nearby)</span>
+          <div class="chat-tabs">
+            <button id="tabNearby" type="button" aria-pressed="true">Nearby</button>
+            <button id="tabFriends" type="button" aria-pressed="false">Friends</button>
+          </div>
+        </div>
+        <div class="friends-list" id="friendsList" hidden></div>
         <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
         <form class="chat-compose" id="chatForm">
-          <input id="chatInput" type="text" maxlength="1024" autocomplete="off" placeholder="Message nearby chat…">
-          <button type="submit" id="chatSend">Send</button>
+          <input id="chatInput" type="text" maxlength="1024" autocomplete="off" placeholder="发消息到附近聊天…">
+          <button type="submit" id="chatSend">发送</button>
         </form>
       </section>
+
       <div class="touch-controls" id="touchControls" aria-label="Viewer touch controls">
         <div class="joystick" id="joystick" role="application" aria-label="Move avatar">
           <span class="stick"></span>
@@ -182,18 +237,18 @@
         <div class="touch-actions">
           <button id="run" type="button" aria-pressed="false">Run</button>
           <button id="fly" type="button" aria-pressed="false">Fly</button>
-          <button id="stand" type="button">Stand</button>
+          <button id="stand" type="button">Land</button>
         </div>
       </div>
     </section>
     <footer>
       <button id="audio" type="button" disabled>Unmute</button>
-      <button id="microphone" type="button" disabled>Enable mic</button>
+      <button id="microphone" type="button" disabled>Mic</button>
       <button id="chatToggle" type="button" aria-pressed="false">Chat</button>
       <div class="stream-modes" role="group" aria-label="Stream display mode">
-        <button id="videoMode" type="button" aria-pressed="true">Live video</button>
-        <button id="voiceMode" type="button" aria-pressed="false" disabled>Voice only</button>
-        <button id="textMode" type="button" aria-pressed="false">Text only</button>
+        <button id="videoMode" type="button" aria-pressed="true">Video</button>
+        <button id="voiceMode" type="button" aria-pressed="false" disabled>Voice</button>
+        <button id="textMode" type="button" aria-pressed="false">Text &amp; Voice</button>
       </div>
       <span class="muted">Private live session</span>
     </footer>

@@ -12,6 +12,16 @@ const videoModeButton = $("videoMode");
 const voiceModeButton = $("voiceMode");
 const textModeButton = $("textMode");
 const chatToggleButton = $("chatToggle");
+const orientToggleButton = $("orientToggle");
+const fullscreenToggleButton = $("fullscreenToggle");
+const pickMenu = $("pickMenu");
+const pickTitle = $("pickTitle");
+const pickClose = $("pickClose");
+const pickActions = $("pickActions");
+const chatTargetEl = $("chatTarget");
+const tabNearbyButton = $("tabNearby");
+const tabFriendsButton = $("tabFriends");
+const friendsListEl = $("friendsList");
 const stage = document.querySelector(".stage");
 const chatPanel = $("chatPanel");
 const chatMessages = $("chatMessages");
@@ -114,6 +124,9 @@ let moveFly = false;
 let currentStreamMode = "video";
 let freezeFrame = null;
 let viewportTimer = null;
+let activePickObjectId = "";
+let activeChatTarget = null; // null = Nearby, or { id, name }
+let forcedLandscape = false;
 
 function send(type, payload = {}) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return false;
@@ -173,13 +186,17 @@ function setStreamMode(mode) {
   if (mode !== "voice_only") stopMicrophone();
   if (!send("set_mode", { mode })) return;
   if (mode === "video") {
+    document.body.classList.remove("wechat-mode");
     waitForFreshVideoFrame();
     if (chatPanel) chatPanel.hidden = true;
+    if (chatToggleButton) chatToggleButton.setAttribute("aria-pressed", "false");
     setStatus("Resuming video…");
   } else {
     freezeCurrentFrame();
-    if (chatPanel) chatPanel.hidden = mode !== "text_only";
-    setStatus(mode === "voice_only" ? "Voice only · scene frozen" : "Text chat · scene frozen");
+    document.body.classList.add("wechat-mode");
+    if (chatPanel) chatPanel.hidden = false;
+    if (chatToggleButton) chatToggleButton.setAttribute("aria-pressed", "true");
+    setStatus(mode === "voice_only" ? "Voice & Text · video paused" : "Text & Voice · video paused");
     if (mode === "text_only" && chatInput) setTimeout(() => chatInput.focus(), 0);
   }
   currentStreamMode = mode;
@@ -201,10 +218,10 @@ function waitForFreshVideoFrame() {
   }
 }
 
-function appendChatMessage(sender, message) {
+function appendChatMessage(sender, message, isSelf = false) {
   if (!chatMessages || typeof message !== "string" || !message.trim()) return;
   const row = document.createElement("div");
-  row.className = "chat-message";
+  row.className = isSelf ? "chat-message self" : "chat-message";
   const name = document.createElement("strong");
   name.textContent = (typeof sender === "string" && sender.trim()) ? sender : "Nearby";
   const body = document.createElement("span");
@@ -213,6 +230,59 @@ function appendChatMessage(sender, message) {
   chatMessages.appendChild(row);
   while (chatMessages.children.length > 100) chatMessages.firstElementChild.remove();
   chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function showPickMenu(data) {
+  if (!pickMenu || !data || typeof data.object_id !== "string" || !data.object_id) return;
+  activePickObjectId = data.object_id;
+  if (pickTitle) pickTitle.textContent = (typeof data.name === "string" && data.name.trim()) ? data.name.trim() : "Object";
+  pickMenu.hidden = false;
+}
+
+function hidePickMenu() {
+  activePickObjectId = "";
+  if (pickMenu) pickMenu.hidden = true;
+}
+
+function renderFriendsList(friends) {
+  if (!friendsListEl) return;
+  friendsListEl.textContent = "";
+  if (!Array.isArray(friends) || friends.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "chat-message";
+    empty.textContent = "暂无好友数据（请确认 Viewer 已登录）";
+    friendsListEl.appendChild(empty);
+    return;
+  }
+  const sorted = [...friends].sort((a, b) => Number(Boolean(b?.online)) - Number(Boolean(a?.online)));
+  for (const friend of sorted) {
+    if (!friend || typeof friend.id !== "string") continue;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "friend-row";
+    const left = document.createElement("span");
+    const dot = document.createElement("span");
+    dot.className = friend.online ? "friend-dot online" : "friend-dot";
+    const label = document.createElement("span");
+    label.textContent = String(friend.name || friend.id);
+    left.append(dot, label);
+    const badge = document.createElement("span");
+    badge.textContent = friend.online ? "在线 · 私聊" : "离线 · 留言";
+    badge.style.fontSize = "11px";
+    badge.style.color = friend.online ? "#34d399" : "#94a3b8";
+    btn.append(left, badge);
+    btn.addEventListener("click", () => {
+      activeChatTarget = { id: friend.id, name: String(friend.name || friend.id) };
+      if (chatTargetEl) chatTargetEl.textContent = "私聊：" + activeChatTarget.name;
+      if (chatInput) chatInput.placeholder = "发私聊给 " + activeChatTarget.name + "…";
+      if (friendsListEl) friendsListEl.hidden = true;
+      if (chatMessages) chatMessages.hidden = false;
+      if (tabNearbyButton) tabNearbyButton.setAttribute("aria-pressed", "false");
+      if (tabFriendsButton) tabFriendsButton.setAttribute("aria-pressed", "false");
+      if (chatInput) chatInput.focus();
+    });
+    friendsListEl.appendChild(btn);
+  }
 }
 
 function sendViewport() {
@@ -528,6 +598,12 @@ function connectSignal() {
           const data = payload.data || {};
           if (eventType === "chat_event" || eventType === "chat") {
             appendChatMessage(data.sender_name || data.sender || "Nearby", data.text || "");
+          } else if (eventType === "pick_result") {
+            showPickMenu(data);
+          } else if (eventType === "friends_list") {
+            renderFriendsList(data.friends || []);
+          } else if (eventType === "im_message") {
+            appendChatMessage("[私聊] " + (data.sender_name || "Friend"), data.text || "");
           } else if (eventType === "media_capabilities") {
             const hasTwoWayAudio = data.audio_downlink === true && data.audio_uplink === true;
             audioUplinkAvailable = data.audio_uplink === true;
@@ -758,10 +834,71 @@ if (chatForm) chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const message = String(chatInput?.value || "").trim();
   if (!message || message.length > 1024) return;
-  if (sendChat({ channel: "local", target_id: "", text: message })) {
-    appendChatMessage("You", message);
+  const sent = activeChatTarget
+    ? sendChat({ channel: "im", target_id: activeChatTarget.id, text: message })
+    : sendChat({ channel: "local", target_id: "", text: message });
+  if (sent) {
+    appendChatMessage(activeChatTarget ? ("我 -> " + activeChatTarget.name) : "我", message, true);
     chatInput.value = "";
   }
+});
+if (tabNearbyButton) tabNearbyButton.addEventListener("click", () => {
+  activeChatTarget = null;
+  if (chatTargetEl) chatTargetEl.textContent = "附近聊天 (Nearby)";
+  if (chatInput) chatInput.placeholder = "发消息到附近聊天…";
+  if (friendsListEl) friendsListEl.hidden = true;
+  if (chatMessages) chatMessages.hidden = false;
+  tabNearbyButton.setAttribute("aria-pressed", "true");
+  if (tabFriendsButton) tabFriendsButton.setAttribute("aria-pressed", "false");
+});
+if (tabFriendsButton) tabFriendsButton.addEventListener("click", () => {
+  if (friendsListEl) friendsListEl.hidden = false;
+  if (chatMessages) chatMessages.hidden = true;
+  if (chatTargetEl) chatTargetEl.textContent = "好友列表 (Friends)";
+  tabFriendsButton.setAttribute("aria-pressed", "true");
+  if (tabNearbyButton) tabNearbyButton.setAttribute("aria-pressed", "false");
+  sendControl("request_friends", {});
+});
+if (pickClose) pickClose.addEventListener("click", hidePickMenu);
+if (pickActions) pickActions.addEventListener("click", (event) => {
+  const btn = event.target?.closest?.("button[data-action]");
+  if (!btn || !activePickObjectId) return;
+  const action = btn.dataset.action;
+  if (action === "pay") {
+    const ok = window.confirm("确认在 Second Life 中打开该物体的付款/Pay 操作？");
+    if (!ok) return;
+  }
+  sendControl("object_action", { object_id: activePickObjectId, action });
+  hidePickMenu();
+});
+if (fullscreenToggleButton) fullscreenToggleButton.addEventListener("click", async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+      fullscreenToggleButton.textContent = "退出全屏";
+    } else {
+      await document.exitFullscreen();
+      fullscreenToggleButton.textContent = "全屏";
+    }
+  } catch {
+    setStatus("当前浏览器不支持全屏 API");
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  if (fullscreenToggleButton) {
+    fullscreenToggleButton.textContent = document.fullscreenElement ? "退出全屏" : "全屏";
+  }
+  scheduleViewportUpdate();
+});
+if (orientToggleButton) orientToggleButton.addEventListener("click", async () => {
+  forcedLandscape = !forcedLandscape;
+  try {
+    if (screen.orientation?.lock) {
+      await screen.orientation.lock(forcedLandscape ? "landscape" : "portrait");
+    }
+  } catch {}
+  send("set_viewport", forcedLandscape ? { width: 1280, height: 720 } : { width: 480, height: 854 });
+  orientToggleButton.textContent = forcedLandscape ? "切竖屏" : "切横屏";
 });
 window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
 window.addEventListener("orientationchange", scheduleViewportUpdate, { passive: true });
