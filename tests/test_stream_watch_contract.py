@@ -77,14 +77,18 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn('id="microphone" type="button" disabled', html)
         self.assertIn('microphoneButton.addEventListener("click", enableMicrophone)', script)
-        self.assertIn('navigator.mediaDevices.getUserMedia({ audio: true, video: false })', script)
-        self.assertIn("await audioSender.replaceTrack(track)", script)
+        mic_start = script.index("async function enableMicrophone()")
+        mic_end = script.index("\nfunction closePeer()", mic_start)
+        mic_handler = script[mic_start:mic_end]
+        self.assertIn('navigator.mediaDevices.getUserMedia({ audio: true, video: false })', mic_handler)
+        self.assertIn("await audioSender.replaceTrack(track)", mic_handler)
         self.assertIn("function stopMicrophone()", script)
         self.assertIn("function updateMicrophoneButton()", script)
         self.assertIn('data.audio_downlink === true && data.audio_uplink === true', script)
         self.assertIn('if (mode === "voice_only" && voiceModeButton?.disabled) return;', script)
         self.assertIn('if (mode !== "voice_only") stopMicrophone();', script)
-        self.assertNotIn("getUserMedia({ audio: true", script[:script.index('microphoneButton.addEventListener("click"')])
+        self.assertEqual(script.count("enableMicrophone()"), 1)
+        self.assertIn('microphoneButton.addEventListener("click", enableMicrophone)', script)
 
     def test_mobile_controls_are_opt_in_and_use_allowlisted_commands(self):
         html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
