@@ -174,6 +174,8 @@
       <button data-page="deployments">6. SL 部署任务</button>
       <button data-page="parcel-access">7. 地块建造权限</button>
       <button data-page="scene-users">8. Scene 用户</button>
+      <button data-page="region-owners">9. Region Owner Grants</button>
+      <button data-page="scene-avatar-grants">10. Scene Avatar Access</button>
     </nav>
     <div class="auth-box">
       <label>云端 API 地址（自动识别同源）</label>
@@ -631,6 +633,51 @@
       </div>
     </section>
 
+    <section id="page-region-owners" class="page">
+      <div class="card">
+        <h2>Region Owner 授权</h2>
+        <p class="subtitle">为一个 SL Avatar 和一个精确的 SL Region 名称/坐标授予或撤销 Region Owner 权限。此操作使用平台 Provisioning Key，不使用普通 Owner API Key。Granting this role does not prove Linden Lab land ownership; platform admin must verify the avatar and Region before issuing the grant.</p>
+        <label>Platform Provisioning Key（仅用于本次请求）</label>
+        <input id="regionOwnerProvisioningKey" type="password" autocomplete="off" placeholder="X-InRealm-Provisioning-Key" />
+        <label>SL Avatar UUID</label>
+        <input id="regionOwnerAvatarUuid" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+        <label>SL Region Name</label>
+        <input id="regionOwnerRegionName" placeholder="Exact region name from the active SL binding" />
+        <label>SL Region Corner / Origin</label>
+        <input id="regionOwnerRegionCorner" placeholder="<256, 512, 0>" />
+        <button class="btn" onclick="createRegionOwnerGrant()">Grant Region Owner</button>
+        <label>Grant ID</label>
+        <input id="regionOwnerGrantId" placeholder="rog_..." />
+        <button class="btn danger" onclick="revokeRegionOwnerGrant()">Revoke Region Owner</button>
+      </div>
+    </section>
+
+    <section id="page-scene-avatar-grants" class="page">
+      <div class="card">
+        <h2>Scene Avatar Access</h2>
+        <p class="subtitle">为指定 SL Avatar 授予 Private / Unlisted 场景的 Rez 权限。One Avatar may be granted access to multiple scenes. Public scenes continue to use normal platform eligibility checks.</p>
+        <label>Owned Scene</label>
+        <select id="sceneAvatarGrantScene" onchange="loadSceneAvatarGrants()"></select>
+        <div class="grid-2">
+          <div>
+            <label>SL Avatar UUID</label>
+            <input id="sceneAvatarGrantUuid" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px;">
+            <button class="btn" onclick="grantSceneAvatarAccess()">Grant Scene Access</button>
+            <button class="btn sec" onclick="loadSceneAvatarGrants()">Refresh List</button>
+          </div>
+        </div>
+        <p class="subtitle">Only the owner of the selected scene can manage its access list. Revocation takes effect on the next Rez request.</p>
+      </div>
+      <div class="card">
+        <h2>Authorized SL Avatars</h2>
+        <table>
+          <thead><tr><th>Avatar UUID</th><th>Granted At</th><th>Action</th></tr></thead>
+          <tbody id="sceneAvatarGrantRows"><tr><td colspan="3" class="mono">Select a scene and load its access list.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   
@@ -988,6 +1035,91 @@
       }
     }
 
+    async function createRegionOwnerGrant() {
+      const key = document.getElementById('regionOwnerProvisioningKey').value.trim();
+      const avatar = document.getElementById('regionOwnerAvatarUuid').value.trim();
+      const region = document.getElementById('regionOwnerRegionName').value.trim();
+      const corner = document.getElementById('regionOwnerRegionCorner').value.trim();
+      if (!key || !avatar || !region) return toast('Provisioning key, avatar UUID and Region name are required');
+      try {
+        const data = await api('/api/v1/admin/owners/region-owner-grants', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-InRealm-Provisioning-Key': key },
+          body: JSON.stringify({ avatar_uuid: avatar, region_name: region, region_corner: corner }),
+        });
+        document.getElementById('regionOwnerGrantId').value = data.grantId || '';
+        document.getElementById('regionOwnerProvisioningKey').value = '';
+        toast('Region Owner grant issued: ' + data.grantId);
+      } catch (err) { toast(err.message); }
+    }
+
+    async function revokeRegionOwnerGrant() {
+      const key = document.getElementById('regionOwnerProvisioningKey').value.trim();
+      const grantId = document.getElementById('regionOwnerGrantId').value.trim();
+      if (!key || !grantId) return toast('Provisioning key and grant ID are required');
+      if (!confirm('Revoke this Region Owner grant?')) return;
+      try {
+        await api('/api/v1/admin/owners/region-owner-grants/' + encodeURIComponent(grantId), {
+          method: 'DELETE',
+          headers: { 'X-InRealm-Provisioning-Key': key },
+        });
+        document.getElementById('regionOwnerProvisioningKey').value = '';
+        toast('Region Owner grant revoked');
+      } catch (err) { toast(err.message); }
+    }
+
+    async function loadSceneAvatarGrants() {
+      const sceneId = document.getElementById('sceneAvatarGrantScene').value;
+      const tbody = document.getElementById('sceneAvatarGrantRows');
+      if (!sceneId) {
+        tbody.innerHTML = '<tr><td colspan="3" class="mono">Create or select a scene first.</td></tr>';
+        return;
+      }
+      try {
+        const data = await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/avatar-grants`, {
+          headers: authHeaders(false),
+        });
+        const grants = data.grants || [];
+        tbody.innerHTML = grants.length ? grants.map(grant => `
+          <tr>
+            <td class="mono">${esc(grant.avatar_uuid)}</td>
+            <td class="mono">${esc(grant.created_at || '-')}</td>
+            <td><button class="btn sm danger" onclick="revokeSceneAvatarAccess('${esc(sceneId)}','${esc(grant.avatar_uuid)}')">Revoke</button></td>
+          </tr>
+        `).join('') : '<tr><td colspan="3" class="mono">No active Avatar grants for this scene.</td></tr>';
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="3" class="err">${esc(err.message)}</td></tr>`;
+        toast(err.message);
+      }
+    }
+
+    async function grantSceneAvatarAccess() {
+      const sceneId = document.getElementById('sceneAvatarGrantScene').value;
+      const avatarUuid = document.getElementById('sceneAvatarGrantUuid').value.trim();
+      if (!sceneId || !avatarUuid) return toast('Select a scene and enter an SL Avatar UUID');
+      try {
+        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/avatar-grants/${encodeURIComponent(avatarUuid)}`, {
+          method: 'PUT',
+          headers: authHeaders(false),
+        });
+        document.getElementById('sceneAvatarGrantUuid').value = '';
+        await loadSceneAvatarGrants();
+        toast('Scene access granted');
+      } catch (err) { toast(err.message); }
+    }
+
+    async function revokeSceneAvatarAccess(sceneId, avatarUuid) {
+      if (!confirm('Revoke this Avatar\\'s access to the selected scene?')) return;
+      try {
+        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/avatar-grants/${encodeURIComponent(avatarUuid)}`, {
+          method: 'DELETE',
+          headers: authHeaders(false),
+        });
+        await loadSceneAvatarGrants();
+        toast('Scene access revoked');
+      } catch (err) { toast(err.message); }
+    }
+
     // Navigation
     document.querySelectorAll('#nav button').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1071,6 +1203,7 @@
       populateSelect('twTargetScene', state.scenes, s => `${s.title} (${s.id})`);
       populateSelect('assetSceneSelect', state.scenes, s => `${s.title} (rev ${s.current_revision})`);
       populateSelect('pubSceneSelect', state.scenes, s => `${s.title} [${s.status}]`);
+      populateSelect('sceneAvatarGrantScene', state.scenes, s => `${s.title} [${s.visibility}]`);
       populateSelect('bindGwSelect', state.gateways.filter(g => !g.revoked), g => `${g.label || g.id} (${g.id})`);
       populateSelect('bindSceneSelect', state.scenes, s => `${s.title} [${s.status}]`);
       populateSelect('depSceneSelect', published, s => `${s.title} (rev ${s.current_revision})`);
