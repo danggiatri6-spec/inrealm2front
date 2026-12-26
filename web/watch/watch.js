@@ -7,6 +7,16 @@ const errorBox = $("error");
 const errorText = $("errorText");
 const playButton = $("play");
 const audioButton = $("audio");
+const microphoneButton = $("microphone");
+const videoModeButton = $("videoMode");
+const voiceModeButton = $("voiceMode");
+const textModeButton = $("textMode");
+const stage = document.querySelector(".stage");
+const chatPanel = $("chatPanel");
+const chatMessages = $("chatMessages");
+const chatForm = $("chatForm");
+const chatInput = $("chatInput");
+const chatSend = $("chatSend");
 const touchControls = $("touchControls");
 const joystick = $("joystick");
 const runButton = $("run");
@@ -54,6 +64,12 @@ function readTicket() {
   return ticket;
 }
 
+function readRoomCode() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const room = params.get("r");
+  return room && /^svr_[A-Za-z0-9_-]{16,128}$/.test(room) ? room : null;
+}
+
 function trustedSignalingUrl(value) {
   const url = new URL(value);
   const expectedProtocol = apiOrigin.startsWith("https:") ? "wss:" : "ws:";
@@ -74,6 +90,13 @@ let iceServers = [];
 let sessionId = "";
 let socket = null;
 let peer = null;
+let remoteMediaStream = null;
+let audioSender = null;
+let audioUplinkAvailable = false;
+let microphoneStream = null;
+let microphoneRequest = 0;
+let microphonePending = false;
+let microphonePendingRequest = 0;
 let heartbeatTimer = null;
 let reconnectTimer = null;
 let reconnectDelay = 500;
@@ -87,6 +110,9 @@ let movePointer = null;
 let moveVector = { x: 0, y: 0 };
 let moveRun = false;
 let moveFly = false;
+let currentStreamMode = "video";
+let freezeFrame = null;
+let viewportTimer = null;
 
 function send(type, payload = {}) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return false;
@@ -97,6 +123,113 @@ function send(type, payload = {}) {
 function sendControl(command, args) {
   if (!controlAllowed || !socket || socket.readyState !== WebSocket.OPEN) return false;
   return send("control", { command, args, seq: ++controlSeq });
+}
+
+function sendChat(args) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+  return send("control", { command: "send_chat", args, seq: ++controlSeq });
+}
+
+function freezeCurrentFrame() {
+  if (freezeFrame || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+      !video.videoWidth || !video.videoHeight) return;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d", { alpha: false }).drawImage(video, 0, 0, canvas.width, canvas.height);
+    const image = document.createElement("img");
+    image.className = "freeze-frame";
+    image.alt = "Last captured live scene frame";
+    image.src = canvas.toDataURL("image/jpeg", 0.88);
+    stage.appendChild(image);
+    freezeFrame = image;
+    video.style.visibility = "hidden";
+  } catch (error) {
+    console.warn("Unable to freeze the last decoded video frame", error);
+  }
+}
+
+function unfreezeFrame() {
+  if (freezeFrame) {
+    freezeFrame.remove();
+    freezeFrame = null;
+  }
+  video.style.visibility = "";
+}
+
+function updateModeButtons(mode) {
+  for (const [button, value] of [
+    [videoModeButton, "video"], [voiceModeButton, "voice_only"], [textModeButton, "text_only"]
+  ]) {
+    if (button) button.setAttribute("aria-pressed", String(value === mode));
+  }
+}
+
+function setStreamMode(mode) {
+  if (!["video", "voice_only", "text_only"].includes(mode) || mode === currentStreamMode) return;
+  if (mode === "voice_only" && voiceModeButton?.disabled) return;
+  if (mode !== "voice_only") stopMicrophone();
+  if (!send("set_mode", { mode })) return;
+  if (mode === "video") {
+    waitForFreshVideoFrame();
+    if (chatPanel) chatPanel.hidden = true;
+    setStatus("Resuming video…");
+  } else {
+    freezeCurrentFrame();
+    if (chatPanel) chatPanel.hidden = mode !== "text_only";
+    setStatus(mode === "voice_only" ? "Voice only · scene frozen" : "Text chat · scene frozen");
+    if (mode === "text_only" && chatInput) setTimeout(() => chatInput.focus(), 0);
+  }
+  currentStreamMode = mode;
+  updateModeButtons(mode);
+  updateMicrophoneButton();
+}
+
+function waitForFreshVideoFrame() {
+  if (typeof video.requestVideoFrameCallback === "function") {
+    video.requestVideoFrameCallback(() => {
+      if (currentStreamMode === "video") unfreezeFrame();
+    });
+  } else {
+    const onFrame = () => {
+      if (currentStreamMode === "video") unfreezeFrame();
+      video.removeEventListener("timeupdate", onFrame);
+    };
+    video.addEventListener("timeupdate", onFrame);
+  }
+}
+
+function appendChatMessage(sender, message) {
+  if (!chatMessages || typeof message !== "string" || !message.trim()) return;
+  const row = document.createElement("div");
+  row.className = "chat-message";
+  const name = document.createElement("strong");
+  name.textContent = (typeof sender === "string" && sender.trim()) ? sender : "Nearby";
+  const body = document.createElement("span");
+  body.textContent = message;
+  row.append(name, body);
+  chatMessages.appendChild(row);
+  while (chatMessages.children.length > 100) chatMessages.firstElementChild.remove();
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function sendViewport() {
+  if (!socket || socket.readyState !== WebSocket.OPEN || !stage) return;
+  const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  let width = Math.round(stage.clientWidth * dpr);
+  let height = Math.round(stage.clientHeight * dpr);
+  // 1280 px on the long edge is the default mobile target (720p-class).
+  // This keeps the Viewer render window and WebRTC encoder modest on phones.
+  const scale = Math.min(1, 1280 / Math.max(width, height));
+  width = Math.max(320, Math.floor(width * scale / 2) * 2);
+  height = Math.max(180, Math.floor(height * scale / 2) * 2);
+  send("set_viewport", { width, height });
+}
+
+function scheduleViewportUpdate() {
+  clearTimeout(viewportTimer);
+  viewportTimer = setTimeout(sendViewport, 300);
 }
 
 function setControlAllowed(allowed) {
@@ -155,7 +288,92 @@ function updateJoystick(event) {
   joystick.style.setProperty("--stick-y", y + "px");
 }
 
+function shutdownRealtime() {
+  clearInterval(heartbeatTimer);
+  heartbeatTimer = null;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  if (typeof viewportTimer !== "undefined") {
+    clearTimeout(viewportTimer);
+    viewportTimer = null;
+  }
+  closePeer();
+  setControlAllowed(false);
+}
+
+function stopMicrophone() {
+  microphoneRequest += 1;
+  if (audioSender) audioSender.replaceTrack(null).catch(() => {});
+  if (microphoneStream) {
+    for (const track of microphoneStream.getTracks()) track.stop();
+    microphoneStream = null;
+  }
+  if (microphoneButton) microphoneButton.textContent = "Enable mic";
+}
+
+function updateMicrophoneButton() {
+  if (!microphoneButton) return;
+  microphoneButton.disabled = !audioUplinkAvailable || !peer ||
+    currentStreamMode !== "voice_only" || microphonePending;
+  microphoneButton.textContent = microphoneStream ? "Disable mic" : "Enable mic";
+  microphoneButton.title = microphoneButton.disabled
+    ? "Two-way voice and Voice only mode must be available first"
+    : "Microphone is opt-in and only sent in Voice only mode";
+}
+
+async function enableMicrophone() {
+  if (microphoneStream) {
+    stopMicrophone();
+    updateMicrophoneButton();
+    return;
+  }
+  if (microphonePending || !audioUplinkAvailable || !peer ||
+      currentStreamMode !== "voice_only" || !audioSender) return;
+  const requestId = ++microphoneRequest;
+  const requestedPeer = peer;
+  const requestedSender = audioSender;
+  microphonePendingRequest = requestId;
+  microphonePending = true;
+  updateMicrophoneButton();
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    if (requestId !== microphoneRequest || currentStreamMode !== "voice_only" ||
+        peer !== requestedPeer || audioSender !== requestedSender || !audioUplinkAvailable) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+    const track = stream.getAudioTracks()[0];
+    if (!track) throw new Error("No microphone audio track was provided.");
+    await requestedSender.replaceTrack(track);
+    if (requestId !== microphoneRequest || currentStreamMode !== "voice_only" ||
+        peer !== requestedPeer || audioSender !== requestedSender || !audioUplinkAvailable) {
+      await requestedSender.replaceTrack(null).catch(() => {});
+      for (const item of stream.getTracks()) item.stop();
+      return;
+    }
+    microphoneStream = stream;
+    stream = null;
+  } catch (error) {
+    if (stream) for (const track of stream.getTracks()) track.stop();
+    if (requestId === microphoneRequest) {
+      setStatus("Microphone unavailable · check browser permission");
+    }
+  } finally {
+    if (microphonePendingRequest === requestId) {
+      microphonePending = false;
+      microphonePendingRequest = 0;
+    }
+    updateMicrophoneButton();
+  }
+}
+
 function closePeer() {
+  stopMicrophone();
+  audioSender = null;
+  audioUplinkAvailable = false;
+  if (voiceModeButton) voiceModeButton.disabled = true;
+  updateMicrophoneButton();
   remoteDescriptionReady = false;
   pendingCandidates = [];
   if (peer) {
@@ -166,6 +384,7 @@ function closePeer() {
     peer = null;
   }
   video.srcObject = null;
+  remoteMediaStream = null;
   audioButton.disabled = true;
   audioButton.textContent = "Unmute";
 }
@@ -174,15 +393,19 @@ async function ensurePeer() {
   if (peer) return peer;
   peer = new RTCPeerConnection({ iceServers });
   peer.addTransceiver("video", { direction: "recvonly" });
-  peer.addTransceiver("audio", { direction: "recvonly" });
+  const audioTransceiver = peer.addTransceiver("audio", { direction: "sendrecv" });
+  audioSender = audioTransceiver.sender;
   peer.onicecandidate = (event) => {
     if (event.candidate) send("ice", { candidate: event.candidate.toJSON() });
     else send("ice", { candidate: null });
   };
   peer.ontrack = (event) => {
-    const stream = event.streams?.[0] || new MediaStream([event.track]);
+    const stream = event.streams?.[0] || remoteMediaStream || new MediaStream();
+    if (!stream.getTracks().includes(event.track)) stream.addTrack(event.track);
+    remoteMediaStream = stream;
     video.srcObject = stream;
     audioButton.disabled = false;
+    updateMicrophoneButton();
     hideWaiting();
     setStatus("Live", "live");
     const attempt = video.play();
@@ -203,8 +426,10 @@ async function ensurePeer() {
   return peer;
 }
 
-async function addRemoteCandidate(candidate) {
+async function addRemoteCandidate(candidate, expectedSocket = socket) {
+  if (socket !== expectedSocket) return;
   if (!peer) await ensurePeer();
+  if (socket !== expectedSocket) return;
   if (!remoteDescriptionReady) {
     pendingCandidates.push(candidate);
     return;
@@ -212,20 +437,25 @@ async function addRemoteCandidate(candidate) {
   await peer.addIceCandidate(candidate ? new RTCIceCandidate(candidate) : null);
 }
 
-async function handleOffer(payload) {
+async function handleOffer(payload, expectedSocket = socket) {
+  if (socket !== expectedSocket) return;
   if (typeof payload.sdp !== "string" || !payload.sdp.startsWith("v=0")) {
     throw new Error("The publisher sent an invalid WebRTC offer.");
   }
   if (peer && peer.signalingState !== "stable") closePeer();
   const pc = await ensurePeer();
+  if (socket !== expectedSocket || peer !== pc) return;
   await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: payload.sdp }));
+  if (socket !== expectedSocket || peer !== pc) return;
   remoteDescriptionReady = true;
   for (const candidate of pendingCandidates.splice(0)) {
     await pc.addIceCandidate(candidate ? new RTCIceCandidate(candidate) : null);
+    if (socket !== expectedSocket || peer !== pc) return;
   }
   const answer = await pc.createAnswer();
+  if (socket !== expectedSocket || peer !== pc) return;
   await pc.setLocalDescription(answer);
-  send("answer", { sdp: pc.localDescription.sdp });
+  if (socket === expectedSocket && peer === pc) send("answer", { sdp: pc.localDescription.sdp });
 }
 
 function scheduleReconnect() {
@@ -248,10 +478,13 @@ function connectSignal() {
     scheduleReconnect();
     return;
   }
-  socket.onopen = () => {
+  const currentSocket = socket;
+  currentSocket.onopen = () => {
+    if (socket !== currentSocket) return;
     send("hello", { role: "watcher", credential: viewCredential });
   };
-  socket.onmessage = async (event) => {
+  currentSocket.onmessage = async (event) => {
+    if (socket !== currentSocket) return;
     let message;
     try { message = JSON.parse(event.data); } catch { return; }
     if (message?.v !== 1 || typeof message.type !== "string" || !message.payload || typeof message.payload !== "object") return;
@@ -263,18 +496,52 @@ function connectSignal() {
           clearInterval(heartbeatTimer);
           heartbeatTimer = setInterval(() => send("ping", {}), Math.max(5000, Number(payload.heartbeat_seconds || 20) * 750));
           reconnectDelay = 500;
+          sendViewport();
+          send("set_mode", { mode: currentStreamMode });
           setStatus(payload.status === "live" ? "Waiting for video…" : "Waiting for publisher…");
           setWaiting(payload.status === "live" ? "The publisher is online. Waiting for video…" : "The publisher has not started yet.");
           break;
         case "offer":
-          await handleOffer(payload);
+          await handleOffer(payload, currentSocket);
           break;
         case "ice":
-          await addRemoteCandidate(payload.candidate ?? null);
+          await addRemoteCandidate(payload.candidate ?? null, currentSocket);
           break;
         case "control_state":
           setControlAllowed(Boolean(payload.allow_control));
           break;
+        case "set_mode_result":
+          if (!payload.applied) setStatus("Unable to change stream mode");
+          break;
+        case "set_viewport_result":
+          if (!payload.applied) {
+            setStatus("Mobile viewport request was rejected");
+          } else if (!payload.native_viewer_queued) {
+            setStatus("Viewer resize command unavailable · using cropped stream");
+          }
+          break;
+        case "control_event": {
+          const eventType = payload.event_type;
+          const data = payload.data || {};
+          if (eventType === "chat_event" || eventType === "chat") {
+            appendChatMessage(data.sender_name || data.sender || "Nearby", data.text || "");
+          } else if (eventType === "media_capabilities") {
+            const hasTwoWayAudio = data.audio_downlink === true && data.audio_uplink === true;
+            audioUplinkAvailable = data.audio_uplink === true;
+            if (!audioUplinkAvailable) stopMicrophone();
+            if (voiceModeButton) {
+              voiceModeButton.disabled = !hasTwoWayAudio;
+              voiceModeButton.title = hasTwoWayAudio
+                ? "Keep audio and pause live video"
+                : "Voice only requires desktop audio and a configured microphone return path";
+            }
+            if (!hasTwoWayAudio && currentStreamMode === "voice_only") {
+              setStreamMode("video");
+            }
+            updateMicrophoneButton();
+          }
+          break;
+        }
         case "publisher_left":
           closePeer();
           setStatus("Publisher reconnecting…");
@@ -282,16 +549,20 @@ function connectSignal() {
           break;
         case "publisher_joined":
           closePeer();
+          sendViewport();
+          send("set_mode", { mode: currentStreamMode });
           setStatus("Publisher online…");
           setWaiting("The publisher is back. Negotiating video…");
           break;
         case "viewers_revoked":
           terminal = true;
+          shutdownRealtime();
           fail("The owner revoked this viewing link.");
           socket.close();
           break;
         case "session_ended":
           terminal = true;
+          shutdownRealtime();
           fail("This stream session has ended.");
           socket.close();
           break;
@@ -306,34 +577,52 @@ function connectSignal() {
           break;
       }
     } catch (error) {
+      if (socket !== currentSocket) return;
       terminal = true;
+      shutdownRealtime();
       fail(error?.message || "Unable to establish the media connection.");
       socket.close();
     }
   };
-  socket.onclose = (event) => {
+  currentSocket.onclose = (event) => {
+    if (socket !== currentSocket) return;
     clearInterval(heartbeatTimer);
-    if (terminal) return;
+    if (terminal) {
+      shutdownRealtime();
+      return;
+    }
+    closePeer();
+    setControlAllowed(false);
     if (event.code === 4401 || event.code === 4404 || event.code === 4410) {
       terminal = true;
+      shutdownRealtime();
       fail(event.code === 4410 ? "This stream session has ended." : "This viewing link is invalid or expired.");
       return;
     }
     scheduleReconnect();
   };
-  socket.onerror = () => {
+  currentSocket.onerror = () => {
+    if (socket !== currentSocket) return;
     setStatus("Network issue");
   };
 }
 
+let roomRetryTimer = null;
+
 async function start() {
-  const ticket = readTicket();
-  if (!ticket || !/^svt_[A-Za-z0-9_-]{8,160}$/.test(ticket)) {
-    fail("This link is missing its one-time viewing ticket or the ticket is malformed.");
+  const oneTimeTicket = readTicket();
+  const roomCode = oneTimeTicket ? null : readRoomCode();
+  const credentialToken = oneTimeTicket || roomCode;
+  const isPermanentRoom = Boolean(roomCode);
+  if (
+    !credentialToken ||
+    (!isPermanentRoom && !/^svt_[A-Za-z0-9_-]{8,160}$/.test(credentialToken))
+  ) {
+    fail("This link is missing its viewing ticket or permanent room code.");
     return;
   }
-  setWaiting("Redeeming your one-time viewing ticket…");
-  const response = await fetch(apiOrigin + "/api/v1/stream/tickets/" + encodeURIComponent(ticket) + "/redeem", {
+  setWaiting(isPermanentRoom ? "Connecting to your PC stream…" : "Redeeming your one-time viewing ticket…");
+  const response = await fetch(apiOrigin + "/api/v1/stream/tickets/" + encodeURIComponent(credentialToken) + "/redeem", {
     method: "POST",
     headers: { "Accept": "application/json" },
     cache: "no-store",
@@ -341,9 +630,19 @@ async function start() {
     redirect: "error"
   });
   if (!response.ok) {
+    if (isPermanentRoom && (response.status === 404 || response.status === 410)) {
+      setStatus("Waiting for PC");
+      setWaiting("PC stream is offline. Waiting for Sidecar to start…");
+      clearTimeout(roomRetryTimer);
+      roomRetryTimer = setTimeout(() => {
+        if (!terminal) start().catch(() => {});
+      }, 5000);
+      return;
+    }
     if (response.status === 404 || response.status === 410) throw new Error("This viewing link is invalid, expired, or already used.");
     throw new Error("Unable to redeem the viewing ticket (HTTP " + response.status + ").");
   }
+  clearTimeout(roomRetryTimer);
   const data = await response.json();
   if (!data || typeof data.session_id !== "string" || typeof data.view_credential !== "string" ||
       typeof data.signaling_url !== "string" || !Array.isArray(data.ice_servers)) {
@@ -428,6 +727,23 @@ const finishCameraGesture = (event) => {
 video.addEventListener("pointerup", finishCameraGesture);
 video.addEventListener("pointercancel", () => { cameraGesture = null; });
 
+if (videoModeButton) videoModeButton.addEventListener("click", () => setStreamMode("video"));
+if (voiceModeButton) voiceModeButton.addEventListener("click", () => setStreamMode("voice_only"));
+if (textModeButton) textModeButton.addEventListener("click", () => setStreamMode("text_only"));
+if (chatForm) chatForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const message = String(chatInput?.value || "").trim();
+  if (!message || message.length > 1024) return;
+  if (sendChat({ channel: "local", target_id: "", text: message })) {
+    appendChatMessage("You", message);
+    chatInput.value = "";
+  }
+});
+window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
+window.addEventListener("orientationchange", scheduleViewportUpdate, { passive: true });
+
+if (microphoneButton) microphoneButton.addEventListener("click", enableMicrophone);
+
 audioButton.addEventListener("click", async () => {
   video.muted = !video.muted;
   audioButton.textContent = video.muted ? "Unmute" : "Mute";
@@ -447,7 +763,10 @@ window.addEventListener("pagehide", () => {
   terminal = true;
   clearInterval(heartbeatTimer);
   clearTimeout(reconnectTimer);
+  clearTimeout(roomRetryTimer);
   closePeer();
+  unfreezeFrame();
+  clearTimeout(viewportTimer);
   if (socket && socket.readyState < WebSocket.CLOSING) socket.close(1000, "page_hidden");
 });
 
