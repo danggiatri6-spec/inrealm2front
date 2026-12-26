@@ -295,22 +295,14 @@ function renderFriendsList(friends) {
 
 function sendViewport() {
   if (!socket || socket.readyState !== WebSocket.OPEN || !stage) return;
-  let width, height;
-  if (forcedOrientation === "landscape") {
-    width = 854;
-    height = 480;
-  } else if (forcedOrientation === "portrait") {
-    width = 480;
-    height = 854;
-  } else {
-    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-    width = Math.round(stage.clientWidth * dpr);
-    height = Math.round(stage.clientHeight * dpr);
-    // 1280 px on the long edge is the default mobile target (720p-class).
-    const scale = Math.min(1, 1280 / Math.max(width, height));
-    width = Math.max(320, Math.floor(width * scale / 2) * 2);
-    height = Math.max(180, Math.floor(height * scale / 2) * 2);
-  }
+  // Pure portrait mobile stream: always keep height > width (center 1/3 crop on PC).
+  const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  let width = Math.round(Math.min(stage.clientWidth, stage.clientHeight) * dpr);
+  let height = Math.round(Math.max(stage.clientWidth, stage.clientHeight) * dpr);
+  const scale = Math.min(1, 1280 / Math.max(width, height));
+  width = Math.max(320, Math.floor(width * scale / 2) * 2);
+  height = Math.max(180, Math.floor(height * scale / 2) * 2);
+  if (height <= width) height = width + 2;
   send("set_viewport", { width, height });
 }
 
@@ -1058,20 +1050,6 @@ document.addEventListener("fullscreenchange", () => {
     fullscreenToggleButton.textContent = document.fullscreenElement ? "退出全屏" : "全屏";
   }
   scheduleViewportUpdate();
-});
-if (orientToggleButton) orientToggleButton.addEventListener("click", async () => {
-  const currentlyLandscape = forcedOrientation
-    ? forcedOrientation === "landscape"
-    : (stage ? stage.clientWidth > stage.clientHeight : window.innerWidth > window.innerHeight);
-  forcedOrientation = currentlyLandscape ? "portrait" : "landscape";
-  orientToggleButton.textContent = forcedOrientation === "landscape" ? "切竖屏" : "切横屏";
-  setStatus(forcedOrientation === "landscape" ? "正在切换 PC 横屏截屏…" : "正在切换 PC 竖屏截屏…");
-  sendViewport();
-  try {
-    if (screen.orientation?.lock) {
-      await screen.orientation.lock(forcedOrientation);
-    }
-  } catch {}
 });
 window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
 window.addEventListener("orientationchange", scheduleViewportUpdate, { passive: true });
