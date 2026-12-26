@@ -33,6 +33,13 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('send("answer"', script)
         self.assertIn('send("ice"', script)
 
+    def test_remote_audio_and_video_tracks_share_one_media_stream(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn("let remoteMediaStream = null", script)
+        self.assertIn("const stream = event.streams?.[0] || remoteMediaStream || new MediaStream()", script)
+        self.assertIn("if (!stream.getTracks().includes(event.track)) stream.addTrack(event.track)", script)
+        self.assertIn("video.srcObject = stream", script)
+
     def test_mobile_controls_are_opt_in_and_use_allowlisted_commands(self):
         html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
