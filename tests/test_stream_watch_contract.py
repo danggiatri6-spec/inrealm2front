@@ -120,6 +120,9 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn("let microphoneRequest = 0", script)
         self.assertIn("requestId !== microphoneRequest || streamMode !== \"voice_only\"", script)
         self.assertIn("microphonePending = true", script)
+        stop_body = script[script.index("function stopMicrophone()"):script.index("function updateMicrophoneButton")]
+        self.assertNotIn("microphonePending = false", stop_body)
+        self.assertIn("microphonePending = false", script[script.index("} finally {", script.index("async function enableMicrophone")):])
         self.assertIn('if (mode !== "voice_only") stopMicrophone()', script)
         self.assertNotIn("getUserMedia({ audio: true", script[:script.index('microphoneButton?.addEventListener("click"')])
 
