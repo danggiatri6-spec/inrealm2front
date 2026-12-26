@@ -546,6 +546,11 @@ async function ensurePeer() {
   peer.ontrack = (event) => {
     const stream = event.streams?.[0] || remoteMediaStream || new MediaStream();
     if (!stream.getTracks().includes(event.track)) stream.addTrack(event.track);
+    if (remoteMediaStream && remoteMediaStream !== stream) {
+      for (const existing of remoteMediaStream.getTracks()) {
+        if (!stream.getTracks().includes(existing)) stream.addTrack(existing);
+      }
+    }
     remoteMediaStream = stream;
     video.srcObject = stream;
     audioButton.disabled = false;
