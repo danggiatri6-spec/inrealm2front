@@ -21,7 +21,10 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         for button_id in ("videoMode", "voiceMode", "textMode"):
             self.assertIn(f'id="{button_id}"', html)
+        self.assertIn('id="voiceMode" type="button" aria-pressed="false" disabled', html)
         self.assertIn('send("set_mode", { mode })', script)
+        self.assertIn('eventType === "media_capabilities"', script)
+        self.assertIn('voiceModeButton.disabled = !hasAudio', script)
         self.assertIn("canvas.toDataURL", script)
         self.assertIn('image.className = "freeze-frame"', script)
         self.assertIn('mode === "voice_only"', script)
