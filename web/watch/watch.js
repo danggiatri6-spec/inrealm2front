@@ -511,6 +511,9 @@ function connectSignal() {
                 ? "Keep audio and pause live video"
                 : "Voice only requires desktop audio and a configured microphone return path";
             }
+            if (!hasTwoWayAudio && currentStreamMode === "voice_only") {
+              setStreamMode("video");
+            }
             updateMicrophoneButton();
           }
           break;
