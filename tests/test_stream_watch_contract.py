@@ -109,6 +109,9 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('navigator.mediaDevices.getUserMedia({ audio: true, video: false })', script)
         self.assertIn("await audioSender.replaceTrack(track)", script)
         self.assertIn("function stopMicrophone()", script)
+        self.assertIn("let microphoneRequest = 0", script)
+        self.assertIn("requestId !== microphoneRequest || streamMode !== \"voice_only\"", script)
+        self.assertIn("microphonePending = true", script)
         self.assertIn('if (mode !== "voice_only") stopMicrophone()', script)
         self.assertNotIn("getUserMedia({ audio: true", script[:script.index('microphoneButton?.addEventListener("click"')])
 
