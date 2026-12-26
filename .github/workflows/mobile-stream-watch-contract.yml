@@ -1,0 +1,26 @@
+name: Mobile stream watch contract
+
+on:
+  push:
+    branches:
+      - feat/mobile-web-stream-watch-clean-mainline
+  pull_request:
+    paths:
+      - "web/watch/**"
+      - "tests/test_stream_watch_contract.py"
+      - ".github/workflows/mobile-stream-watch-contract.yml"
+
+jobs:
+  watch-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check watch page contract
+        run: python -m unittest discover -s tests -p "test_stream_watch_contract.py" -v
+      - name: Check browser JavaScript syntax
+        run: node --check web/watch/watch.js
