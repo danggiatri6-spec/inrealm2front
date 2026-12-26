@@ -71,10 +71,14 @@
     }
     .chat-panel[hidden] { display:none; }
     body.wechat-mode .chat-panel {
-      inset:0; width:100%; height:100%; max-height:none; border-radius:0; border:none;
+      inset:0; bottom:auto; width:100%; height:var(--vv-height, 100dvh); max-height:none; border-radius:0; border:none;
       background:#111827; padding:max(56px,calc(env(safe-area-inset-top) + 48px)) 14px max(78px,calc(env(safe-area-inset-bottom) + 70px));
       z-index:8;
     }
+    body.wechat-mode.keyboard-open .chat-panel {
+      padding-bottom:max(10px, env(safe-area-inset-bottom));
+    }
+    body.wechat-mode.keyboard-open footer { display:none; }
     .chat-header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,.08); }
     .chat-target { font-size:13px; font-weight:700; color:#e2e8f0; }
     .chat-tabs { display:flex; gap:6px; }
@@ -178,6 +182,19 @@
     .muted { display:none; }
 
     body.control-enabled .stage, body.control-enabled #video { touch-action:none; }
+    .sitting-controls {
+      display:none; position:absolute; left:50%; transform:translateX(-50%);
+      bottom:max(78px,calc(env(safe-area-inset-bottom) + 68px)); z-index:8;
+      gap:12px; align-items:center; pointer-events:auto;
+    }
+    .sitting-controls button {
+      padding:12px 20px; font-size:14px; font-weight:700; border-radius:999px;
+      background:rgba(15,23,42,.82); border:1px solid rgba(255,255,255,.28); color:#f8fafc;
+      box-shadow:0 8px 24px rgba(0,0,0,.45);
+    }
+    .sitting-controls button.stand-btn { background:rgba(239,68,68,.84); border-color:#fca5a5; color:#fff; }
+    body.control-enabled.avatar-sitting .touch-controls { display:none !important; }
+    body.control-enabled.avatar-sitting .sitting-controls { display:flex; }
     @media (max-width:520px) {
       .joystick { width:116px; height:116px; flex-basis:116px; }
       .stick { width:44px; height:44px; margin:-22px; }
@@ -191,6 +208,7 @@
     <header>
       <span class="brand">InRealm</span>
       <div class="top-tools">
+        <button id="viewToggle" type="button" title="切换第一人称 / 第三人称视角">视角</button>
         <button id="orientToggle" type="button" title="切换横竖屏">横竖屏</button>
         <button id="fullscreenToggle" type="button" title="全屏 / 退出全屏">全屏</button>
         <span id="status">Connecting…</span>
@@ -233,6 +251,10 @@
         </form>
       </section>
 
+      <div class="sitting-controls" id="sittingControls" aria-label="Sitting controls">
+        <button id="sitStandUp" class="stand-btn" type="button">Stand Up</button>
+        <button id="sitViewToggle" type="button">切换视角</button>
+      </div>
       <div class="touch-controls" id="touchControls" aria-label="Viewer touch controls">
         <div class="joystick" id="joystick" role="application" aria-label="Move avatar">
           <span class="stick"></span>

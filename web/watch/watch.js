@@ -14,6 +14,9 @@ const textModeButton = $("textMode");
 const chatToggleButton = $("chatToggle");
 const orientToggleButton = $("orientToggle");
 const fullscreenToggleButton = $("fullscreenToggle");
+const viewToggleButton = $("viewToggle");
+const sitStandUpButton = $("sitStandUp");
+const sitViewToggleButton = $("sitViewToggle");
 const pickMenu = $("pickMenu");
 const pickTitle = $("pickTitle");
 const pickClose = $("pickClose");
@@ -679,6 +682,16 @@ function connectSignal() {
             renderFriendsList(data.friends || []);
           } else if (eventType === "im_message") {
             appendChatMessage("[私聊] " + (data.sender_name || "Friend"), data.text || "");
+          } else if (eventType === "world_state") {
+            if (typeof data.sitting === "boolean") {
+              document.body.classList.toggle("avatar-sitting", data.sitting);
+              if (data.sitting) stopMove(true);
+            }
+            if (typeof data.mouselook === "boolean") {
+              const label = data.mouselook ? "第三人称" : "第一人称";
+              if (viewToggleButton) viewToggleButton.textContent = label;
+              if (sitViewToggleButton) sitViewToggleButton.textContent = label;
+            }
           } else if (eventType === "media_capabilities") {
             const hasTwoWayAudio = data.audio_downlink === true && data.audio_uplink === true;
             audioUplinkAvailable = data.audio_uplink === true;
@@ -946,6 +959,47 @@ if (pickActions) pickActions.addEventListener("click", (event) => {
   sendControl("object_action", { object_id: activePickObjectId, action });
   hidePickMenu();
 });
+const toggleCameraView = () => {
+  sendControl("camera", { delta_yaw: 0, delta_pitch: 0, delta_zoom: 0, toggle_mouselook: true });
+};
+if (viewToggleButton) viewToggleButton.addEventListener("click", toggleCameraView);
+if (sitViewToggleButton) sitViewToggleButton.addEventListener("click", toggleCameraView);
+if (sitStandUpButton) sitStandUpButton.addEventListener("click", () => {
+  moveFly = false;
+  if (flyButton) flyButton.setAttribute("aria-pressed", "false");
+  sendControl("move", { x: 0, y: 0, run: false, fly: false, stand_up: true });
+});
+
+function syncKeyboardViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const vvHeight = Math.max(240, Math.round(vv.height));
+  const kbInset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+  const kbOpen = kbInset > 80 || (document.activeElement === chatInput && window.innerHeight - vv.height > 80);
+  document.documentElement.style.setProperty("--vv-height", `${vvHeight}px`);
+  document.documentElement.style.setProperty("--kb-inset", `${kbInset}px`);
+  document.body.classList.toggle("keyboard-open", kbOpen);
+  if (kbOpen && chatMessages) {
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", syncKeyboardViewport, { passive: true });
+  window.visualViewport.addEventListener("scroll", syncKeyboardViewport, { passive: true });
+}
+if (chatInput) {
+  chatInput.addEventListener("focus", () => {
+    syncKeyboardViewport();
+    setTimeout(() => {
+      syncKeyboardViewport();
+      try { chatInput.scrollIntoView({ block: "nearest" }); } catch {}
+    }, 250);
+  });
+  chatInput.addEventListener("blur", () => {
+    setTimeout(syncKeyboardViewport, 120);
+  });
+}
+
 if (fullscreenToggleButton) fullscreenToggleButton.addEventListener("click", async () => {
   try {
     if (!document.fullscreenElement) {
