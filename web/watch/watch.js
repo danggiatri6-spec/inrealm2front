@@ -298,6 +298,18 @@ function updateMicrophoneButton() {
     : "Microphone is opt-in and only sent in Voice mode";
 }
 
+function shutdownRealtime() {
+  clearInterval(heartbeatTimer);
+  heartbeatTimer = null;
+  clearTimeout(viewportTimer);
+  viewportTimer = null;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  closePeer();
+  setControlAllowed(false);
+  lastViewportKey = "";
+}
+
 function closePeer() {
   stopMicrophone();
   audioSender = null;
@@ -471,11 +483,13 @@ function connectSignal() {
           break;
         case "viewers_revoked":
           terminal = true;
+          shutdownRealtime();
           fail("The owner revoked this viewing link.");
           socket.close();
           break;
         case "session_ended":
           terminal = true;
+          shutdownRealtime();
           fail("This stream session has ended.");
           socket.close();
           break;
@@ -491,13 +505,17 @@ function connectSignal() {
       }
     } catch (error) {
       terminal = true;
+      shutdownRealtime();
       fail(error?.message || "Unable to establish the media connection.");
       socket.close();
     }
   };
   socket.onclose = (event) => {
     clearInterval(heartbeatTimer);
-    if (terminal) return;
+    if (terminal) {
+      shutdownRealtime();
+      return;
+    }
     // A signaling reconnect creates a new publisher peer. Do not retain the
     // old RTCPeerConnection: it may still report "stable" while its remote
     // publisher is gone, causing the next offer to be applied to a dead peer.
@@ -506,6 +524,7 @@ function connectSignal() {
     lastViewportKey = "";
     if (event.code === 4401 || event.code === 4404 || event.code === 4410) {
       terminal = true;
+      shutdownRealtime();
       fail(event.code === 4410 ? "This stream session has ended." : "This viewing link is invalid or expired.");
       return;
     }
