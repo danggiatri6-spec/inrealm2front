@@ -103,7 +103,9 @@
     .chat-message.self strong { color:#064e3b; }
     .chat-compose { display:flex; gap:6px; }
     .chat-compose input { min-width:0; flex:1; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:#1f2937; color:#f8fafc; padding:9px 14px; font:inherit; font-size:13.5px; }
-    .chat-compose button { padding:8px 14px; font-size:13px; background:#07c160; border-color:#34d399; color:#042f1a; font-weight:700; }
+    .chat-compose button[type="submit"] { padding:8px 14px; font-size:13px; background:#07c160; border-color:#34d399; color:#042f1a; font-weight:700; }
+    .chat-compose .chat-mic { padding:8px 12px; font-size:14px; background:rgba(30,41,59,.92); border-color:rgba(255,255,255,.22); color:#f8fafc; font-weight:600; flex-shrink:0; }
+    .chat-compose .chat-mic[aria-pressed="true"] { background:#ef4444; border-color:#f87171; color:#fff; }
 
     button {
       border:1px solid rgba(255,255,255,.18); border-radius:999px;
@@ -226,6 +228,7 @@
         <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
         <form class="chat-compose" id="chatForm">
           <input id="chatInput" type="text" maxlength="1024" autocomplete="off" placeholder="发消息到附近聊天…">
+          <button type="button" id="chatMic" class="chat-mic" title="开启麦克风发送语音" aria-pressed="false">🎤</button>
           <button type="submit" id="chatSend">发送</button>
         </form>
       </section>

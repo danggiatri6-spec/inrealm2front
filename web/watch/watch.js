@@ -28,6 +28,7 @@ const chatMessages = $("chatMessages");
 const chatForm = $("chatForm");
 const chatInput = $("chatInput");
 const chatSend = $("chatSend");
+const chatMicButton = $("chatMic");
 const touchControls = $("touchControls");
 const joystick = $("joystick");
 const runButton = $("run");
@@ -393,13 +394,76 @@ function stopMicrophone() {
 }
 
 function updateMicrophoneButton() {
-  if (!microphoneButton) return;
-  microphoneButton.disabled = !audioUplinkAvailable || !peer ||
-    currentStreamMode !== "voice_only" || microphonePending;
-  microphoneButton.textContent = microphoneStream ? "Disable mic" : "Enable mic";
-  microphoneButton.title = microphoneButton.disabled
-    ? "Two-way voice and Voice only mode must be available first"
-    : "Microphone is opt-in and only sent in Voice only mode";
+  const canLiveMic = Boolean(audioUplinkAvailable && peer &&
+    (currentStreamMode === "voice_only" || currentStreamMode === "text_only") && !microphonePending);
+  const active = Boolean(microphoneStream);
+  if (microphoneButton) {
+    microphoneButton.disabled = !audioUplinkAvailable || !peer ||
+      currentStreamMode !== "voice_only" || microphonePending;
+    microphoneButton.textContent = active ? "Disable mic" : "Enable mic";
+    microphoneButton.title = microphoneButton.disabled
+      ? "Two-way voice and Voice only mode must be available first"
+      : "Microphone is opt-in and only sent in Voice only mode";
+  }
+  if (chatMicButton) {
+    const speechSupported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    chatMicButton.disabled = !canLiveMic && !speechSupported;
+    chatMicButton.setAttribute("aria-pressed", String(active || Boolean(activeSpeechRec)));
+    chatMicButton.textContent = active ? "⏹ 停麦" : (activeSpeechRec ? "⏹ 识别中" : "🎤");
+    chatMicButton.title = canLiveMic
+      ? (active ? "停止发送语音" : "开启麦克风发送语音")
+      : (speechSupported ? "点击语音输入文字" : "当前浏览器不支持语音输入");
+  }
+}
+
+let activeSpeechRec = null;
+function handleChatMicClick() {
+  const canLiveMic = Boolean(audioUplinkAvailable && peer && audioSender &&
+    (currentStreamMode === "voice_only" || currentStreamMode === "text_only"));
+  if (canLiveMic) {
+    if (microphoneButton) {
+      enableMicrophone.call(null);
+    }
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setStatus("当前浏览器不支持语音输入");
+    return;
+  }
+  if (activeSpeechRec) {
+    try { activeSpeechRec.stop(); } catch {}
+    activeSpeechRec = null;
+    updateMicrophoneButton();
+    return;
+  }
+  try {
+    const rec = new SR();
+    rec.lang = "zh-CN";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    activeSpeechRec = rec;
+    updateMicrophoneButton();
+    setStatus("正在听取语音…");
+    rec.onresult = (event) => {
+      const text = String(event.results?.[0]?.[0]?.transcript || "").trim();
+      if (text && chatInput) {
+        chatInput.value = text;
+        if (chatForm) chatForm.requestSubmit();
+      }
+    };
+    rec.onerror = () => {
+      setStatus("语音识别失败，请重试");
+    };
+    rec.onend = () => {
+      activeSpeechRec = null;
+      updateMicrophoneButton();
+    };
+    rec.start();
+  } catch {
+    activeSpeechRec = null;
+    updateMicrophoneButton();
+  }
 }
 
 async function enableMicrophone() {
@@ -409,7 +473,7 @@ async function enableMicrophone() {
     return;
   }
   if (microphonePending || !audioUplinkAvailable || !peer ||
-      currentStreamMode !== "voice_only" || !audioSender) return;
+      (currentStreamMode !== "voice_only" && currentStreamMode !== "text_only") || !audioSender) return;
   const requestId = ++microphoneRequest;
   const requestedPeer = peer;
   const requestedSender = audioSender;
@@ -919,6 +983,7 @@ window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
 window.addEventListener("orientationchange", scheduleViewportUpdate, { passive: true });
 
 if (microphoneButton) microphoneButton.addEventListener("click", enableMicrophone);
+if (chatMicButton) chatMicButton.addEventListener("click", handleChatMicClick);
 
 audioButton.addEventListener("click", async () => {
   video.muted = !video.muted;
