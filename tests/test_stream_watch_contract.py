@@ -48,6 +48,27 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('stopMove(true)', script)
         self.assertIn('control-enabled', script)
 
+    def test_watch_page_has_local_frozen_frame_and_three_media_modes(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('id="frozenFrame"', html)
+        self.assertIn('id="modeVideo"', html)
+        self.assertIn('id="modeVoice"', html)
+        self.assertIn('id="modeText"', html)
+        self.assertIn("function captureFrozenFrame()", script)
+        self.assertIn('canvas.toDataURL("image/jpeg"', script)
+        self.assertIn('send("set_mode", { mode })', script)
+        self.assertIn('waitForFreshVideoFrame()', script)
+
+    def test_watch_page_sends_even_mobile_viewport_after_orientation_changes(self):
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn("function currentViewport()", script)
+        self.assertIn("width & ~1", script)
+        self.assertIn("height & ~1", script)
+        self.assertIn('send("set_viewport", viewport)', script)
+        self.assertIn('window.addEventListener("orientationchange"', script)
+        self.assertIn('window.addEventListener("resize"', script)
+
     def test_owner_console_has_separate_platform_region_owner_grant_workflow(self):
         html = (ROOT / "web/owner/index.html").read_text(encoding="utf-8")
         self.assertIn('data-page="region-owners"', html)
