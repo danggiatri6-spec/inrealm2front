@@ -65,10 +65,25 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn("trustedSignalingUrl", script)
         self.assertIn("new RTCPeerConnection({ iceServers })", script)
-        self.assertIn('{ direction: "recvonly" }', script)
+        self.assertIn('peer.addTransceiver("video", { direction: "recvonly" })', script)
+        self.assertIn('peer.addTransceiver("audio", { direction: "sendrecv" })', script)
         self.assertIn('send("hello", { role: "watcher", credential: viewCredential })', script)
         self.assertIn('send("answer"', script)
         self.assertIn('send("ice"', script)
+
+    def test_phone_microphone_is_explicit_opt_in_and_voice_requires_two_way_audio(self):
+        html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
+        self.assertIn('id="microphone" type="button" disabled', html)
+        self.assertIn('microphoneButton.addEventListener("click", enableMicrophone)', script)
+        self.assertIn('navigator.mediaDevices.getUserMedia({ audio: true, video: false })', script)
+        self.assertIn("await audioSender.replaceTrack(track)", script)
+        self.assertIn("function stopMicrophone()", script)
+        self.assertIn("function updateMicrophoneButton()", script)
+        self.assertIn('data.audio_downlink === true && data.audio_uplink === true', script)
+        self.assertIn('if (mode === "voice_only" && voiceModeButton?.disabled) return;', script)
+        self.assertIn('if (mode !== "voice_only") stopMicrophone();', script)
+        self.assertNotIn("getUserMedia({ audio: true", script[:script.index('microphoneButton.addEventListener("click"')])
 
     def test_mobile_controls_are_opt_in_and_use_allowlisted_commands(self):
         html = (ROOT / "web/watch/index.html").read_text(encoding="utf-8")
