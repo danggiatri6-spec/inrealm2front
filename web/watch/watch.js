@@ -84,6 +84,8 @@ let peer = null;
 let audioSender = null;
 let audioUplinkAvailable = false;
 let microphoneStream = null;
+let microphoneRequest = 0;
+let microphonePending = false;
 let heartbeatTimer = null;
 let reconnectTimer = null;
 let reconnectDelay = 500;
@@ -275,6 +277,8 @@ function scheduleViewportUpdate() {
 }
 
 function stopMicrophone() {
+  microphoneRequest += 1;
+  microphonePending = false;
   if (audioSender) audioSender.replaceTrack(null).catch(() => {});
   if (microphoneStream) {
     for (const track of microphoneStream.getTracks()) track.stop();
@@ -613,17 +617,36 @@ microphoneButton?.addEventListener("click", async () => {
     updateMicrophoneButton();
     return;
   }
+  const requestId = ++microphoneRequest;
+  microphonePending = true;
+  updateMicrophoneButton();
+  let stream = null;
   try {
-    microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    const track = microphoneStream.getAudioTracks()[0];
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    if (requestId !== microphoneRequest || streamMode !== "voice_only" || !audioUplinkAvailable || !audioSender) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+    const track = stream.getAudioTracks()[0];
     if (!track) throw new Error("No microphone track was provided by the browser.");
+    microphoneStream = stream;
     await audioSender.replaceTrack(track);
-    updateMicrophoneButton();
+    if (requestId !== microphoneRequest || streamMode !== "voice_only") {
+      await audioSender.replaceTrack(null);
+      for (const item of stream.getTracks()) item.stop();
+      if (microphoneStream === stream) microphoneStream = null;
+      return;
+    }
     setStatus("Microphone enabled", "live");
   } catch (error) {
-    stopMicrophone();
+    if (stream) for (const track of stream.getTracks()) track.stop();
+    if (requestId === microphoneRequest) {
+      microphoneStream = null;
+      setStatus(error?.name === "NotAllowedError" ? "Microphone permission denied" : "Microphone unavailable");
+    }
+  } finally {
+    if (requestId === microphoneRequest) microphonePending = false;
     updateMicrophoneButton();
-    setStatus(error?.name === "NotAllowedError" ? "Microphone permission denied" : "Microphone unavailable");
   }
 });
 
