@@ -279,7 +279,6 @@ function scheduleViewportUpdate() {
 
 function stopMicrophone() {
   microphoneRequest += 1;
-  microphonePending = false;
   if (audioSender) audioSender.replaceTrack(null).catch(() => {});
   if (microphoneStream) {
     for (const track of microphoneStream.getTracks()) track.stop();
@@ -652,7 +651,9 @@ microphoneButton?.addEventListener("click", async () => {
       setStatus(error?.name === "NotAllowedError" ? "Microphone permission denied" : "Microphone unavailable");
     }
   } finally {
-    if (requestId === microphoneRequest) microphonePending = false;
+    // A permission prompt cannot be canceled by mode changes. Keep the mic
+    // button locked until that original getUserMedia promise settles.
+    microphonePending = false;
     updateMicrophoneButton();
   }
 });
