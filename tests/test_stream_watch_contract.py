@@ -24,7 +24,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertIn('id="voiceMode" type="button" aria-pressed="false" disabled', html)
         self.assertIn('send("set_mode", { mode })', script)
         self.assertIn('eventType === "media_capabilities"', script)
-        self.assertIn('voiceModeButton.disabled = !hasAudio', script)
+        self.assertIn('voiceModeButton.disabled = !hasTwoWayAudio', script)
         self.assertIn('case "set_mode_result"', script)
         self.assertIn('case "set_viewport_result"', script)
         self.assertIn('Viewer resize command unavailable', script)
@@ -61,7 +61,7 @@ class MobileStreamWatchPageContractTests(unittest.TestCase):
         self.assertNotIn("X-API-Key", script)
         self.assertNotIn("X-InRealm-Stream-Publisher", script)
 
-    def test_signaling_origin_is_pinned_and_media_is_receive_only(self):
+    def test_signaling_origin_is_pinned_and_media_tracks_are_negotiated(self):
         script = (ROOT / "web/watch/watch.js").read_text(encoding="utf-8")
         self.assertIn("trustedSignalingUrl", script)
         self.assertIn("new RTCPeerConnection({ iceServers })", script)
