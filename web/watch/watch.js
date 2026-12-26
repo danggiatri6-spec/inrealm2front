@@ -3,6 +3,10 @@ const video = $("video");
 const statusEl = $("status");
 const waiting = $("waiting");
 const waitingText = $("waitingText");
+const pwOverlay = $("pwOverlay");
+const pwForm = $("pwForm");
+const pwInput = $("pwInput");
+const pwError = $("pwError");
 const errorBox = $("error");
 const errorText = $("errorText");
 const playButton = $("play");
@@ -761,6 +765,15 @@ function connectSignal() {
     closePeer();
     setControlAllowed(false);
     if (event.code === 4401 || event.code === 4404 || event.code === 4410) {
+      if (readRoomCode()) {
+        setStatus("Reconnecting");
+        setWaiting("PC 串流已重启，正在自动重连…");
+        clearTimeout(roomRetryTimer);
+        roomRetryTimer = setTimeout(() => {
+          if (!terminal) start().catch(() => {});
+        }, 2500);
+        return;
+      }
       terminal = true;
       shutdownRealtime();
       fail(event.code === 4410 ? "This stream session has ended." : "This viewing link is invalid or expired.");
@@ -777,6 +790,35 @@ function connectSignal() {
 let roomRetryTimer = null;
 let roomPassword = "";
 
+function showPasswordPrompt(message = "") {
+  waiting.classList.remove("visible");
+  errorBox.classList.remove("visible");
+  if (pwError) {
+    pwError.textContent = message;
+    pwError.hidden = !message;
+  }
+  if (pwOverlay) pwOverlay.classList.add("visible");
+  if (pwInput) setTimeout(() => pwInput.focus(), 60);
+}
+
+function hidePasswordPrompt() {
+  if (pwOverlay) pwOverlay.classList.remove("visible");
+}
+
+if (pwForm) {
+  pwForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const entered = String(pwInput?.value || "").trim();
+    if (entered.length < 4) {
+      showPasswordPrompt("密码至少需要 4 位");
+      return;
+    }
+    roomPassword = entered;
+    hidePasswordPrompt();
+    start().catch((error) => fail(error?.message || "Unable to start the stream."));
+  });
+}
+
 async function start() {
   const oneTimeTicket = readTicket();
   const roomCode = oneTimeTicket ? null : readRoomCode();
@@ -789,6 +831,7 @@ async function start() {
     fail("This link is missing its viewing ticket or permanent room code.");
     return;
   }
+  hidePasswordPrompt();
   setWaiting(isPermanentRoom ? "Connecting to your PC stream…" : "Redeeming your one-time viewing ticket…");
   const fetchInit = {
     method: "POST",
@@ -801,12 +844,9 @@ async function start() {
   const response = await fetch(apiOrigin + "/api/v1/stream/tickets/" + encodeURIComponent(credentialToken) + "/redeem", fetchInit);
   if (!response.ok) {
     if (isPermanentRoom && response.status === 401) {
-      const entered = window.prompt(roomPassword ? "密码不正确，请重新输入观看密码：" : "请输入 PC 端设定的观看密码：");
-      if (entered && entered.length >= 4) {
-        roomPassword = entered;
-        return start();
-      }
-      fail("Password required to join this stream.");
+      const hadPw = Boolean(roomPassword);
+      roomPassword = "";
+      showPasswordPrompt(hadPw ? "密码不正确，请重新输入 PC 端设定的密码" : "");
       return;
     }
     if (isPermanentRoom && (response.status === 404 || response.status === 410)) {

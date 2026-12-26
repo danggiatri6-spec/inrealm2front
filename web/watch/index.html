@@ -42,6 +42,11 @@
     .overlay.visible { display:grid; }
     .panel { max-width:420px; padding:20px 22px; border:1px solid rgba(255,255,255,.16); border-radius:18px; background:rgba(12,18,28,.88); backdrop-filter:blur(16px); box-shadow:0 16px 50px #0009; }
     .panel p { color:#b8c4d4; line-height:1.5; margin:8px 0 0; font-size:14px; }
+    .pw-form { display:flex; flex-direction:column; gap:10px; margin-top:14px; text-align:left; }
+    .pw-form input { width:100%; padding:10px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.22); background:#1e293b; color:#f8fafc; font:inherit; font-size:15px; }
+    .pw-form button { padding:10px 16px; border-radius:12px; background:#07c160; border-color:#34d399; color:#042f1a; font-weight:700; font-size:15px; }
+    .pw-error { color:#fda4af; font-size:13px; margin:0; }
+    #pwOverlay { pointer-events:auto; z-index:15; }
     #error { display:none; }
     #error.visible { display:grid; }
 
@@ -217,6 +222,17 @@
     <section class="stage">
       <video id="video" autoplay playsinline muted></video>
       <div class="overlay" id="waiting"><div class="panel"><strong>Connecting to stream</strong><p id="waitingText">Securing your viewing session…</p></div></div>
+      <div class="overlay" id="pwOverlay">
+        <div class="panel">
+          <strong>输入观看密码</strong>
+          <p id="pwHint">请输入 PC 端 InRealm 手机串流器中设定的房间密码（本机自动记住）</p>
+          <form class="pw-form" id="pwForm">
+            <input id="pwInput" type="password" minlength="4" maxlength="64" autocomplete="current-password" placeholder="至少 4 位密码" required>
+            <p class="pw-error" id="pwError" hidden></p>
+            <button type="submit">连接直播</button>
+          </form>
+        </div>
+      </div>
       <div class="overlay" id="error"><div class="panel"><strong>Stream unavailable</strong><p id="errorText"></p></div></div>
       <button id="play" type="button">Tap to play</button>
 
