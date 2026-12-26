@@ -382,6 +382,14 @@ function connectSignal() {
           const data = payload.data || {};
           if (eventType === "chat_event" || eventType === "chat") {
             appendChatMessage(data.sender_name || data.sender || "Nearby", data.text || "");
+          } else if (eventType === "media_capabilities") {
+            const hasAudio = Boolean(data.audio_downlink);
+            if (voiceModeButton) {
+              voiceModeButton.disabled = !hasAudio;
+              voiceModeButton.title = hasAudio
+                ? "Keep audio and pause live video"
+                : "Audio is not configured for this Viewer session";
+            }
           }
           break;
         }
