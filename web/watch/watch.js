@@ -11,6 +11,11 @@ const videoModeButton = $("videoMode");
 const voiceModeButton = $("voiceMode");
 const textModeButton = $("textMode");
 const stage = document.querySelector(".stage");
+const chatPanel = $("chatPanel");
+const chatMessages = $("chatMessages");
+const chatForm = $("chatForm");
+const chatInput = $("chatInput");
+const chatSend = $("chatSend");
 const touchControls = $("touchControls");
 const joystick = $("joystick");
 const runButton = $("run");
@@ -147,13 +152,30 @@ function setStreamMode(mode) {
   if (!send("set_mode", { mode })) return;
   if (mode === "video") {
     unfreezeFrame();
+    if (chatPanel) chatPanel.hidden = true;
     setStatus("Live", "live");
   } else {
     freezeCurrentFrame();
-    setStatus(mode === "voice_only" ? "Voice only · scene frozen" : "Text only · scene frozen");
+    if (chatPanel) chatPanel.hidden = mode !== "text_only";
+    setStatus(mode === "voice_only" ? "Voice only · scene frozen" : "Text chat · scene frozen");
+    if (mode === "text_only" && chatInput) setTimeout(() => chatInput.focus(), 0);
   }
   currentStreamMode = mode;
   updateModeButtons(mode);
+}
+
+function appendChatMessage(sender, message) {
+  if (!chatMessages || typeof message !== "string" || !message.trim()) return;
+  const row = document.createElement("div");
+  row.className = "chat-message";
+  const name = document.createElement("strong");
+  name.textContent = (typeof sender === "string" && sender.trim()) ? sender : "Nearby";
+  const body = document.createElement("span");
+  body.textContent = message;
+  row.append(name, body);
+  chatMessages.appendChild(row);
+  while (chatMessages.children.length > 100) chatMessages.firstElementChild.remove();
+  chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
 function sendViewport() {
@@ -175,6 +197,8 @@ function scheduleViewportUpdate() {
 function setControlAllowed(allowed) {
   controlAllowed = Boolean(allowed);
   if (touchControls) touchControls.classList.toggle("visible", controlAllowed);
+  if (chatInput) chatInput.disabled = !controlAllowed;
+  if (chatSend) chatSend.disabled = !controlAllowed;
   document.body.classList.toggle("control-enabled", controlAllowed);
   if (!controlAllowed) stopMove(true);
 }
@@ -349,6 +373,14 @@ function connectSignal() {
         case "control_state":
           setControlAllowed(Boolean(payload.allow_control));
           break;
+        case "control_event": {
+          const eventType = payload.event_type;
+          const data = payload.data || {};
+          if (eventType === "chat_event" || eventType === "chat") {
+            appendChatMessage(data.sender_name || data.sender || "Nearby", data.text || "");
+          }
+          break;
+        }
         case "publisher_left":
           closePeer();
           setStatus("Publisher reconnecting…");
@@ -505,6 +537,15 @@ video.addEventListener("pointercancel", () => { cameraGesture = null; });
 if (videoModeButton) videoModeButton.addEventListener("click", () => setStreamMode("video"));
 if (voiceModeButton) voiceModeButton.addEventListener("click", () => setStreamMode("voice_only"));
 if (textModeButton) textModeButton.addEventListener("click", () => setStreamMode("text_only"));
+if (chatForm) chatForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const message = String(chatInput?.value || "").trim();
+  if (!message || message.length > 1024) return;
+  if (sendControl("send_chat", { channel: "local", target_id: "", text: message })) {
+    appendChatMessage("You", message);
+    chatInput.value = "";
+  }
+});
 window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
 window.addEventListener("orientationchange", scheduleViewportUpdate, { passive: true });
 
