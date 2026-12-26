@@ -385,8 +385,8 @@ function connectSignal() {
         case "set_viewport_result":
           if (!payload.applied) {
             setStatus("Mobile viewport request was rejected");
-          } else if (!payload.native_viewer_applied) {
-            setStatus("Viewer resize unavailable · using cropped stream");
+          } else if (!payload.native_viewer_queued) {
+            setStatus("Viewer resize command unavailable · using cropped stream");
           }
           break;
         case "control_event": {
