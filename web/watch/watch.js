@@ -126,7 +126,7 @@ let freezeFrame = null;
 let viewportTimer = null;
 let activePickObjectId = "";
 let activeChatTarget = null; // null = Nearby, or { id, name }
-let forcedLandscape = false;
+let forcedOrientation = null; // null = auto, "landscape" | "portrait"
 
 function send(type, payload = {}) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return false;
@@ -287,14 +287,22 @@ function renderFriendsList(friends) {
 
 function sendViewport() {
   if (!socket || socket.readyState !== WebSocket.OPEN || !stage) return;
-  const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-  let width = Math.round(stage.clientWidth * dpr);
-  let height = Math.round(stage.clientHeight * dpr);
-  // 1280 px on the long edge is the default mobile target (720p-class).
-  // This keeps the Viewer render window and WebRTC encoder modest on phones.
-  const scale = Math.min(1, 1280 / Math.max(width, height));
-  width = Math.max(320, Math.floor(width * scale / 2) * 2);
-  height = Math.max(180, Math.floor(height * scale / 2) * 2);
+  let width, height;
+  if (forcedOrientation === "landscape") {
+    width = 854;
+    height = 480;
+  } else if (forcedOrientation === "portrait") {
+    width = 480;
+    height = 854;
+  } else {
+    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+    width = Math.round(stage.clientWidth * dpr);
+    height = Math.round(stage.clientHeight * dpr);
+    // 1280 px on the long edge is the default mobile target (720p-class).
+    const scale = Math.min(1, 1280 / Math.max(width, height));
+    width = Math.max(320, Math.floor(width * scale / 2) * 2);
+    height = Math.max(180, Math.floor(height * scale / 2) * 2);
+  }
   send("set_viewport", { width, height });
 }
 
@@ -591,6 +599,9 @@ function connectSignal() {
             setStatus("Mobile viewport request was rejected");
           } else if (!payload.native_viewer_queued) {
             setStatus("Viewer resize command unavailable · using cropped stream");
+          } else if (payload.width && payload.height) {
+            const isLand = payload.width > payload.height;
+            setStatus(isLand ? `PC 横屏截屏 (${payload.width}×${payload.height})` : `PC 竖屏截屏 (${payload.width}×${payload.height})`, "live");
           }
           break;
         case "control_event": {
@@ -891,14 +902,18 @@ document.addEventListener("fullscreenchange", () => {
   scheduleViewportUpdate();
 });
 if (orientToggleButton) orientToggleButton.addEventListener("click", async () => {
-  forcedLandscape = !forcedLandscape;
+  const currentlyLandscape = forcedOrientation
+    ? forcedOrientation === "landscape"
+    : (stage ? stage.clientWidth > stage.clientHeight : window.innerWidth > window.innerHeight);
+  forcedOrientation = currentlyLandscape ? "portrait" : "landscape";
+  orientToggleButton.textContent = forcedOrientation === "landscape" ? "切竖屏" : "切横屏";
+  setStatus(forcedOrientation === "landscape" ? "正在切换 PC 横屏截屏…" : "正在切换 PC 竖屏截屏…");
+  sendViewport();
   try {
     if (screen.orientation?.lock) {
-      await screen.orientation.lock(forcedLandscape ? "landscape" : "portrait");
+      await screen.orientation.lock(forcedOrientation);
     }
   } catch {}
-  send("set_viewport", forcedLandscape ? { width: 1280, height: 720 } : { width: 480, height: 854 });
-  orientToggleButton.textContent = forcedLandscape ? "切竖屏" : "切横屏";
 });
 window.addEventListener("resize", scheduleViewportUpdate, { passive: true });
 window.addEventListener("orientationchange", scheduleViewportUpdate, { passive: true });
