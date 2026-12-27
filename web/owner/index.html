@@ -232,18 +232,48 @@
     <section id="page-scenes" class="page">
       <div class="grid-2">
         <div class="card">
-          <h2>新建场景</h2>
+          <h2>创建基础场景（Base Scene）</h2>
+          <p style="font-size:0.8rem;color:var(--muted);margin:0 0 10px;">
+            选择「地面 + 天空」即可组合为基础场景，可直接发布为<strong>基础场景</strong>，也可继续上传 GLB 升级为<strong>完全场景（Full Scene）</strong>。
+          </p>
           <label>场景名称</label>
-          <input id="newSceneTitle" placeholder="例如：海岛水上展厅" />
+          <input id="newSceneTitle" placeholder="例如：瑞士阿尔卑斯草坡 / 晴空海景" />
           <label>简介（可选）</label>
           <input id="newSceneDesc" placeholder="可选备注" />
+          <div class="grid-2">
+            <div>
+              <label>选择地面（Ground）</label>
+              <select id="newSceneGround">
+                <option value="ocean">海洋（4-Cascade FFT 海面）</option>
+                <option value="swiss_meadow">瑞士草地（68×68m 平地 + 3D风吹草海）</option>
+                <option value="swiss_alpine">瑞士坡地（68×68m 平地 + 阿尔卑斯草坡/雪山）</option>
+                <option value="snow_alpine">雪地（68×68m 平坦雪原 + 阿尔卑斯雪坡/冰峰）</option>
+                <option value="stream_valley">溪流（68×68m 溪畔平地 + 蜿蜒清澈溪流）</option>
+                <option value="desert_dunes">沙漠（68×68m 平坦沙地 + 风蚀沙丘与丹霞岩山）</option>
+                <option value="autumn_plains">秋天原野（68×68m 金秋原野 + 3D金黄草海）</option>
+                <option value="forest_glade">森林（68×68m 林间空地 + 3D环绕高山松林）</option>
+              </select>
+            </div>
+            <div>
+              <label>选择天空（Sky）</label>
+              <select id="newSceneSky">
+                <option value="sky1">天空 1 · 晴空正午 (Alpine Noon)</option>
+                <option value="sky2">天空 2 · 金色晨曦 (Golden Morning)</option>
+                <option value="sky3">天空 3 · 暮色晚霞 (Alpine Sunset)</option>
+                <option value="sky4">天空 4 · 星夜极光 (Starry Night + Aurora)</option>
+              </select>
+            </div>
+          </div>
           <label>可见性</label>
           <select id="newSceneVis">
             <option value="unlisted">未公开（支持 SL 访客直连）</option>
             <option value="public">公开</option>
             <option value="private">私有</option>
           </select>
-          <button class="btn" onclick="createScene()">创建场景</button>
+          <div style="margin-top:4px;">
+            <button class="btn sec" onclick="createBaseScene(false)">创建基础场景（草稿）</button>
+            <button class="btn" onclick="createBaseScene(true)">创建并发布基础场景</button>
+          </div>
         </div>
 
         <div class="card">
@@ -301,7 +331,10 @@
       </div>
 
       <div class="card">
-        <h2>上传独立 GLB 2.0 模型</h2>
+        <h2>上传 GLB 2.0 模型（升级为完全场景 Full Scene）</h2>
+        <p style="font-size:0.8rem;color:var(--muted);margin:0 0 10px;">
+          为已有基础场景上传 GLB 时会自动保留原地面与天空组合，并生成<strong>完全场景（Full Scene）</strong>版本。
+        </p>
         <div class="grid-2">
           <div>
             <label>目标场景</label>
@@ -312,7 +345,13 @@
             <input id="glbFileInput" type="file" accept=".glb,model/gltf-binary" />
           </div>
         </div>
-        <button class="btn sec" onclick="uploadGlbRevision()">上传 GLB 并生成新版本</button>
+        <label style="display:inline-flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
+          <input id="glbPublishNow" type="checkbox" style="width:auto;margin:0;" />
+          <span>上传后立即发布完全场景（Full Scene）</span>
+        </label>
+        <div>
+          <button class="btn" onclick="uploadGlbRevision()">上传 GLB 生成完全场景</button>
+        </div>
       </div>
 
       <div class="card">
@@ -1318,6 +1357,7 @@
           <td>${esc(s.visibility)}</td>
           <td>rev ${s.current_revision}</td>
           <td>
+            ${s.status !== 'published' && s.current_revision >= 1 ? `<button class="btn sm" style="background:var(--ok);" onclick="publishSceneQuick('${esc(s.id)}')">发布</button>` : ''}
             <button class="btn sm sec" data-action="rename-scene" data-scene-id="${esc(s.id)}" data-scene-title="${esc(s.title)}">Rename</button>
             <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
             <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
@@ -1401,21 +1441,57 @@
       }
     }
 
-    async function createScene() {
+    async function createBaseScene(publishNow = false) {
       const title = document.getElementById('newSceneTitle').value.trim();
-      if (!title) return toast('Enter a scene title');
-      await api('/api/v1/scenes', {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({
-          title,
-          description: document.getElementById('newSceneDesc').value.trim(),
-          visibility: document.getElementById('newSceneVis').value,
-        }),
-      });
-      document.getElementById('newSceneTitle').value = '';
-      toast('Scene created');
-      await refreshAll();
+      if (!title) return toast('请输入场景名称');
+      const ground_type = document.getElementById('newSceneGround')?.value || 'ocean';
+      const sky_preset = document.getElementById('newSceneSky')?.value || 'sky1';
+      try {
+        const created = await api('/api/v1/scenes', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            title,
+            description: document.getElementById('newSceneDesc').value.trim(),
+            visibility: document.getElementById('newSceneVis').value,
+          }),
+        });
+        await api(`/api/v1/scenes/${encodeURIComponent(created.id)}/base-scene`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            ground_type,
+            sky_preset,
+            publish_now: !!publishNow,
+          }),
+        });
+        document.getElementById('newSceneTitle').value = '';
+        document.getElementById('newSceneDesc').value = '';
+        toast(publishNow
+          ? `已创建并发布基础场景「${title}」（${ground_type} + ${sky_preset}）`
+          : `已创建基础场景草稿「${title}」（可直接发布或上传 GLB 升级为完全场景）`);
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function publishSceneQuick(sceneId) {
+      try {
+        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+          method: 'PATCH',
+          headers: authHeaders(),
+          body: JSON.stringify({ status: 'published' }),
+        });
+        toast('场景已发布');
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function createScene() {
+      return createBaseScene(false);
     }
 
     async function uploadTerrainWaterRevision() {
@@ -1454,8 +1530,18 @@
         headers: authHeaders(false),
         body: fd,
       });
+      const publishNow = document.getElementById('glbPublishNow')?.checked === true;
+      if (publishNow) {
+        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+          method: 'PATCH',
+          headers: authHeaders(),
+          body: JSON.stringify({ status: 'published' }),
+        });
+      }
       fileInput.value = '';
-      toast(`Uploaded GLB and created Revision ${rev.revision_number}`);
+      toast(publishNow
+        ? `已上传 GLB 生成完全场景（v${rev.revision_number}）并直接发布`
+        : `已上传 GLB 生成完全场景（v${rev.revision_number}）`);
       await refreshAll();
     }
 
