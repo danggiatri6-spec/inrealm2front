@@ -232,48 +232,58 @@
     <section id="page-scenes" class="page">
       <div class="grid-2">
         <div class="card">
-          <h2>1. 创建基础场景（Base Scene A）</h2>
-          <p style="font-size:0.8rem;color:var(--muted);margin:0 0 10px;">
-            选择「地面 + 天空」组合为基础场景 A，可直接发布，也可在下方与多个 Mesh（B/C/D…）组合为完全场景 F。
-          </p>
-          <label>基础场景名称</label>
-          <input id="newSceneTitle" placeholder="例如：瑞士坡地基础场景 / FF14 溪谷基础场景" />
+          <h2>新建场景</h2>
+          <label>场景名称</label>
+          <input id="newSceneTitle" placeholder="例如：海岛水上展厅" />
           <label>简介（可选）</label>
           <input id="newSceneDesc" placeholder="可选备注" />
-          <div class="grid-2">
-            <div>
-              <label>选择地面（Ground）</label>
-              <select id="newSceneGround">
-                <option value="ocean">海洋（4-Cascade FFT 海面）</option>
-                <option value="swiss_meadow">瑞士草地（68×68m 平地 + 3D风吹草海）</option>
-                <option value="swiss_alpine">瑞士坡地（68×68m 平地 + 阿尔卑斯草坡/雪山）</option>
-                <option value="snow_alpine">雪地（68×68m 平坦雪原 + 雪坡/冰峰）</option>
-                <option value="stream_valley">溪谷（68×68m 平地 + FF14 级 4-Cascade 河水）</option>
-                <option value="desert_dunes">沙漠（68×68m 平坦沙地 + 风蚀沙丘）</option>
-                <option value="autumn_plains">秋天原野（68×68m 金秋原野 + 3D金黄草海）</option>
-                <option value="forest_glade">森林（68×68m 林间空地 + 3D环绕松林）</option>
-              </select>
-            </div>
-            <div>
-              <label>选择天空（Sky）</label>
-              <select id="newSceneSky">
-                <option value="sky1">天空 1 · 晴空正午 (Alpine Noon)</option>
-                <option value="sky2">天空 2 · 金色晨曦 (Golden Morning)</option>
-                <option value="sky3">天空 3 · 暮色晚霞 (Alpine Sunset)</option>
-                <option value="sky4">天空 4 · 星夜极光 (Starry Night + Aurora)</option>
-              </select>
-            </div>
-          </div>
           <label>可见性</label>
           <select id="newSceneVis">
-            <option value="public" selected>公开（所有付费/试用用户可 Rez）</option>
-            <option value="unlisted">未公开（仅授权用户可 Rez）</option>
+            <option value="unlisted">未公开（支持 SL 访客直连）</option>
+            <option value="public">公开</option>
             <option value="private">私有</option>
           </select>
-          <div style="margin-top:4px;">
-            <button class="btn sec" onclick="createBaseScene(false)">创建基础场景（草稿）</button>
-            <button class="btn" onclick="createBaseScene(true)">创建并发布基础场景</button>
+          <button class="btn" onclick="createScene()">创建场景</button>
+        </div>
+
+        <div class="card">
+          <h2>组合创建正式场景（基础场景 + 选择 GLB）</h2>
+          <label>正式场景名称</label>
+          <input id="composeSceneTitle" placeholder="例如：Forest Glade (TreeGen)" />
+          <div class="grid-2">
+            <div>
+              <label>可见性</label>
+              <select id="composeSceneVis">
+                <option value="public">公开（Public Scene）</option>
+                <option value="unlisted">未公开（Unlisted）</option>
+                <option value="private">私有（Private）</option>
+              </select>
+            </div>
+            <div>
+              <label>基础场景（Ground / Biome）</label>
+              <select id="composeGroundType">
+                <option value="forest_glade">forest_glade（森林空地 · 无内置树）</option>
+                <option value="ocean">ocean（4-Cascade FFT 海洋）</option>
+                <option value="swiss_meadow">swiss_meadow（瑞士草甸）</option>
+                <option value="swiss_alpine">swiss_alpine（瑞士高山草坡）</option>
+                <option value="snow_alpine">snow_alpine（阿尔卑斯雪地）</option>
+                <option value="stream_valley">stream_valley（溪流山谷）</option>
+                <option value="desert_dunes">desert_dunes（沙漠沙丘）</option>
+                <option value="autumn_plains">autumn_plains（秋季草原）</option>
+              </select>
+            </div>
           </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+            <label style="margin:0;">选择已导入的 GLB 资产</label>
+            <div style="display:flex;gap:6px;">
+              <button class="btn sm sec" type="button" onclick="toggleAllComposeGlbs(true)">全选</button>
+              <button class="btn sm sec" type="button" onclick="toggleAllComposeGlbs(false)">清空</button>
+            </div>
+          </div>
+          <div id="composeGlbChecklist" style="max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:8px;margin-top:6px;background:rgba(15,23,42,0.45);">
+            <div style="color:var(--muted);font-size:0.8rem;">请先到「3. 资产管理」导入 GLB 文件。</div>
+          </div>
+          <button class="btn" style="margin-top:10px;" onclick="composeFormalScene()">创建并发布正式场景</button>
         </div>
 
         <div class="card">
@@ -331,44 +341,18 @@
       </div>
 
       <div class="card">
-        <h2>2. 组合完全场景（基础场景 A + 多个 Mesh B/C/D → 完全场景 F）</h2>
-        <p style="font-size:0.8rem;color:var(--muted);margin:0 0 10px;">
-          选一个<strong>基础场景 A</strong>（提供地形、河水/草海与天空），再多选 <strong>B、C、D… 多个 .glb Mesh</strong>，即可直接组合成新的<strong>完全场景 F</strong>（也可增量追加到已有场景）。
-        </p>
+        <h2>上传独立 GLB 2.0 模型</h2>
         <div class="grid-2">
           <div>
-            <label>选择基础场景 A（提供地面 + 天空）</label>
-            <select id="composeBaseScene"></select>
-          </div>
-          <div>
-            <label>新完全场景 F 名称（留空则更新下方已选目标场景）</label>
-            <input id="composeNewTitle" placeholder="例如：溪谷温泉别墅（F = 溪谷A + 建筑B + 桥C + 树D）" />
-          </div>
-        </div>
-        <div class="grid-2" style="margin-top:6px;">
-          <div>
-            <label>或更新已有目标场景</label>
+            <label>目标场景</label>
             <select id="glbTargetScene"></select>
           </div>
           <div>
-            <label>选择多个 Mesh GLB（可一次多选 B、C、D…）</label>
-            <input id="glbFileInput" type="file" accept=".glb,model/gltf-binary" multiple />
+            <label>GLB 文件（.glb）</label>
+            <input id="glbFileInput" type="file" accept=".glb,model/gltf-binary" />
           </div>
         </div>
-        <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;">
-          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
-            <input id="composeKeepExisting" type="checkbox" checked style="width:auto;margin:0;" />
-            <span>保留目标场景已有 Mesh（增量叠加）</span>
-          </label>
-          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
-            <input id="composePublishNow" type="checkbox" checked style="width:auto;margin:0;" />
-            <span>组合后立即发布完全场景</span>
-          </label>
-        </div>
-        <div style="margin-top:8px;">
-          <button class="btn" onclick="composeFullScene()">组合生成完全场景（F = A + B/C/D）</button>
-          <button class="btn sec" onclick="uploadGlbRevision()">仅上传单个 GLB 到目标场景</button>
-        </div>
+        <button class="btn sec" onclick="uploadGlbRevision()">上传 GLB 并生成新版本</button>
       </div>
 
       <div class="card">
@@ -423,6 +407,35 @@
 
     <!-- PAGE 3: ASSET MANAGEMENT -->
     <section id="page-assets" class="page">
+      <div class="card" style="margin-bottom:16px;">
+        <h2>GLB 资产库（导入与改名）</h2>
+        <p style="font-size:0.82rem;color:var(--muted);margin:0 0 10px;">
+          在此导入 `.glb` 模型（支持多选）或对已有 GLB 改名；导入后可在「2. 场景管理」里与基础场景组合成正式场景。
+        </p>
+        <div class="grid-3" style="align-items:end;">
+          <div>
+            <label>选择 `.glb` 文件（可多选）</label>
+            <input id="libGlbInput" type="file" accept=".glb,model/gltf-binary" multiple />
+          </div>
+          <div>
+            <label>显示名称（单文件可选，留空用原文件名）</label>
+            <input id="libGlbName" placeholder="例如：treegen_spruce" />
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" onclick="uploadLibraryGlb()">导入 GLB</button>
+            <button class="btn sec" onclick="loadAssetLibrary()">刷新资产库</button>
+          </div>
+        </div>
+        <div style="margin-top:12px;overflow-x:auto;">
+          <table>
+            <thead><tr><th>名称</th><th>文件名</th><th>大小</th><th>SHA-256</th><th style="width:150px;">操作</th></tr></thead>
+            <tbody id="assetLibraryBody">
+              <tr><td colspan="5" style="color:var(--muted);">点击「连接并同步」或「刷新资产库」加载。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="card">
         <h2>场景资产清单与完整性校验</h2>
         <div class="grid-2">
@@ -1357,7 +1370,6 @@
 
       // Select dropdowns
       populateSelect('glbTargetScene', state.scenes, s => `${s.title} (${s.id})`);
-      populateSelect('composeBaseScene', state.scenes.filter(s => s.current_revision >= 1), s => `${s.title} (rev ${s.current_revision})`);
       populateSelect('twTargetScene', state.scenes, s => `${s.title} (${s.id})`);
       populateSelect('assetSceneSelect', state.scenes, s => `${s.title} (rev ${s.current_revision})`);
       populateSelect('pubSceneSelect', state.scenes, s => `${s.title} [${s.status}]`);
@@ -1375,7 +1387,6 @@
           <td>${esc(s.visibility)}</td>
           <td>rev ${s.current_revision}</td>
           <td>
-            ${s.status !== 'published' && s.current_revision >= 1 ? `<button class="btn sm" style="background:var(--ok);" onclick="publishSceneQuick('${esc(s.id)}')">发布</button>` : ''}
             <button class="btn sm sec" data-action="rename-scene" data-scene-id="${esc(s.id)}" data-scene-title="${esc(s.title)}">Rename</button>
             <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
             <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
@@ -1457,112 +1468,148 @@
         loadSceneAssets();
         loadRevisions();
       }
+      loadAssetLibrary(true);
     }
 
-    async function createBaseScene(publishNow = false) {
-      const title = document.getElementById('newSceneTitle').value.trim();
-      if (!title) return toast('请输入基础场景名称');
-      const ground_type = document.getElementById('newSceneGround')?.value || 'ocean';
-      const sky_preset = document.getElementById('newSceneSky')?.value || 'sky1';
+    async function loadAssetLibrary(silent = false) {
+      const tbody = document.getElementById('assetLibraryBody');
+      if (!tbody) return;
       try {
-        const created = await api('/api/v1/scenes', {
-          method: 'POST',
-          headers: authHeaders(),
-          body: JSON.stringify({
-            title,
-            description: document.getElementById('newSceneDesc').value.trim(),
-            visibility: document.getElementById('newSceneVis').value,
-          }),
-        });
-        await api(`/api/v1/scenes/${encodeURIComponent(created.id)}/base-scene`, {
-          method: 'POST',
-          headers: authHeaders(),
-          body: JSON.stringify({
-            ground_type,
-            sky_preset,
-            publish_now: !!publishNow,
-          }),
-        });
-        document.getElementById('newSceneTitle').value = '';
-        document.getElementById('newSceneDesc').value = '';
-        toast(publishNow
-          ? `已创建并发布基础场景「${title}」（${ground_type} + ${sky_preset}）`
-          : `已创建基础场景草稿「${title}」（可直接发布或组合 Mesh 升级为完全场景）`);
-        await refreshAll();
-      } catch (e) {
-        toast(e.message);
-      }
-    }
-
-    async function publishSceneQuick(sceneId) {
-      try {
-        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
-          method: 'PATCH',
-          headers: authHeaders(),
-          body: JSON.stringify({ status: 'published' }),
-        });
-        toast('场景已发布');
-        await refreshAll();
-      } catch (e) {
-        toast(e.message);
-      }
-    }
-
-    async function composeFullScene() {
-      const baseSceneId = document.getElementById('composeBaseScene')?.value || '';
-      const newTitle = document.getElementById('composeNewTitle')?.value.trim() || '';
-      const fileInput = document.getElementById('glbFileInput');
-      const keepExisting = document.getElementById('composeKeepExisting')?.checked !== false;
-      const publishNow = document.getElementById('composePublishNow')?.checked === true;
-
-      let targetSceneId = document.getElementById('glbTargetScene')?.value || '';
-      if (!newTitle && !targetSceneId) return toast('请输入新场景 F 名称，或选择一个已有目标场景');
-      if (!baseSceneId && (!fileInput || !fileInput.files.length)) {
-        return toast('请选择基础场景 A 或至少一个 Mesh GLB');
-      }
-
-      try {
-        if (newTitle) {
-          const created = await api('/api/v1/scenes', {
-            method: 'POST',
-            headers: authHeaders(),
-            body: JSON.stringify({
-              title: newTitle,
-              description: baseSceneId ? `Composed from base scene ${baseSceneId}` : '',
-              visibility: document.getElementById('newSceneVis')?.value || 'unlisted',
-            }),
-          });
-          targetSceneId = created.id;
+        const data = await api('/api/v1/inrealm/owner/asset-library', { headers: authHeaders(false) });
+        const assets = data.assets || [];
+        state.assetLibrary = assets;
+        if (!assets.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">暂无导入的 GLB 资产，请在上方导入。</td></tr>';
+        } else {
+          tbody.innerHTML = assets.map(a => `
+            <tr>
+              <td><strong>${esc(a.name)}</strong></td>
+              <td class="mono">${esc(a.filename)}</td>
+              <td class="mono">${Math.max(1, Math.round((a.size_bytes || 0) / 1024))} KB</td>
+              <td class="mono">${esc((a.sha256 || '').slice(0, 12))}...</td>
+              <td style="display:flex;gap:6px;">
+                <button class="btn sm sec" onclick="renameLibraryGlb('${esc(a.id)}', '${esc(a.name)}')">改名</button>
+                <button class="btn sm danger" onclick="deleteLibraryGlb('${esc(a.id)}')">删除</button>
+              </td>
+            </tr>
+          `).join('');
         }
+        renderComposeGlbChecklist();
+        if (!silent) toast(`已加载 ${assets.length} 个 GLB 资产`);
+      } catch (err) {
+        if (!silent) toast(err.message);
+      }
+    }
 
+    function renderComposeGlbChecklist() {
+      const box = document.getElementById('composeGlbChecklist');
+      if (!box) return;
+      const assets = state.assetLibrary || [];
+      if (!assets.length) {
+        box.innerHTML = '<div style="color:var(--muted);font-size:0.8rem;">请先到「3. 资产管理」导入 GLB 文件。</div>';
+        return;
+      }
+      box.innerHTML = assets.map(a => `
+        <div style="display:grid;grid-template-columns:auto 1fr 56px 56px 56px 56px;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:0.8rem;">
+          <input type="checkbox" class="compose-glb-chk" data-asset-id="${esc(a.id)}" style="width:auto;margin:0;" />
+          <span title="${esc(a.filename)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(a.name)}</span>
+          <input type="number" step="0.5" value="0" class="compose-x" data-asset-id="${esc(a.id)}" title="X" style="padding:3px 5px;font-size:0.74rem;" />
+          <input type="number" step="0.5" value="0" class="compose-y" data-asset-id="${esc(a.id)}" title="Y" style="padding:3px 5px;font-size:0.74rem;" />
+          <input type="number" step="0.5" value="0" class="compose-z" data-asset-id="${esc(a.id)}" title="Z" style="padding:3px 5px;font-size:0.74rem;" />
+          <input type="number" step="0.1" value="1" min="0.05" class="compose-s" data-asset-id="${esc(a.id)}" title="缩放" style="padding:3px 5px;font-size:0.74rem;" />
+        </div>
+      `).join('');
+    }
+
+    function toggleAllComposeGlbs(checked) {
+      document.querySelectorAll('.compose-glb-chk').forEach(el => { el.checked = !!checked; });
+    }
+
+    async function uploadLibraryGlb() {
+      const input = document.getElementById('libGlbInput');
+      const nameInput = document.getElementById('libGlbName');
+      if (!input || !input.files.length) return toast('请先选择至少一个 .glb 文件');
+      const customName = (nameInput?.value || '').trim();
+      let okCount = 0;
+      for (const file of input.files) {
         const fd = new FormData();
-        if (baseSceneId) fd.append('base_scene_id', baseSceneId);
-        fd.append('keep_existing_models', keepExisting ? 'true' : 'false');
-        fd.append('publish_now', publishNow ? 'true' : 'false');
-        if (fileInput && fileInput.files.length) {
-          for (const f of fileInput.files) {
-            fd.append('files', f);
-          }
-        }
-
-        const rev = await api(`/api/v1/scenes/${encodeURIComponent(targetSceneId)}/compose`, {
+        fd.append('file', file);
+        if (input.files.length === 1 && customName) fd.append('name', customName);
+        await api('/api/v1/inrealm/owner/asset-library', {
           method: 'POST',
           headers: authHeaders(false),
           body: fd,
         });
-        if (fileInput) fileInput.value = '';
-        const titleEl = document.getElementById('composeNewTitle');
-        if (titleEl) titleEl.value = '';
-        const modelCount = (rev.manifest?.content?.models || []).length;
-        toast(`已组合生成完全场景（v${rev.revision_number}，含 ${modelCount} 个 Mesh）${publishNow ? '并已发布' : ''}`);
-        await refreshAll();
-      } catch (e) {
-        toast(e.message);
+        okCount += 1;
       }
+      input.value = '';
+      if (nameInput) nameInput.value = '';
+      toast(`已成功导入 ${okCount} 个 GLB 资产`);
+      await loadAssetLibrary(true);
+    }
+
+    async function renameLibraryGlb(assetId, currentName) {
+      const next = prompt('输入新的 GLB 名称：', currentName || '');
+      if (!next || !next.trim()) return;
+      await api(`/api/v1/inrealm/owner/asset-library/${encodeURIComponent(assetId)}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ name: next.trim() }),
+      });
+      toast('GLB 名称已更新');
+      await loadAssetLibrary(true);
+    }
+
+    async function deleteLibraryGlb(assetId) {
+      if (!confirm('确认从资产库删除该 GLB？')) return;
+      await api(`/api/v1/inrealm/owner/asset-library/${encodeURIComponent(assetId)}`, {
+        method: 'DELETE',
+        headers: authHeaders(false),
+      });
+      toast('已删除 GLB 资产');
+      await loadAssetLibrary(true);
+    }
+
+    async function composeFormalScene() {
+      const title = document.getElementById('composeSceneTitle')?.value.trim();
+      if (!title) return toast('请填写正式场景名称');
+      const visibility = document.getElementById('composeSceneVis')?.value || 'public';
+      const ground_type = document.getElementById('composeGroundType')?.value || 'forest_glade';
+      const items = [];
+      document.querySelectorAll('.compose-glb-chk').forEach(chk => {
+        if (!chk.checked) return;
+        const aid = chk.getAttribute('data-asset-id');
+        const x = parseFloat(document.querySelector(`.compose-x[data-asset-id="${aid}"]`)?.value || '0') || 0;
+        const y = parseFloat(document.querySelector(`.compose-y[data-asset-id="${aid}"]`)?.value || '0') || 0;
+        const z = parseFloat(document.querySelector(`.compose-z[data-asset-id="${aid}"]`)?.value || '0') || 0;
+        const s = parseFloat(document.querySelector(`.compose-s[data-asset-id="${aid}"]`)?.value || '1') || 1;
+        items.push({ asset_id: aid, position: [x, y, z], rotation_yaw_deg: 0, scale: s });
+      });
+      const res = await api('/api/v1/inrealm/owner/scenes/compose', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ title, visibility, ground_type, items }),
+      });
+      document.getElementById('composeSceneTitle').value = '';
+      toast(`已创建正式场景「${res.title}」（基础地形：${res.ground_type}，含 ${res.model_count} 个 GLB）`);
+      await refreshAll();
     }
 
     async function createScene() {
-      return createBaseScene(false);
+      const title = document.getElementById('newSceneTitle').value.trim();
+      if (!title) return toast('Enter a scene title');
+      await api('/api/v1/scenes', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          title,
+          description: document.getElementById('newSceneDesc').value.trim(),
+          visibility: document.getElementById('newSceneVis').value,
+        }),
+      });
+      document.getElementById('newSceneTitle').value = '';
+      toast('Scene created');
+      await refreshAll();
     }
 
     async function uploadTerrainWaterRevision() {
