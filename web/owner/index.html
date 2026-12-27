@@ -1708,13 +1708,13 @@
     }
 
     async function deleteScene(sceneId) {
-      if (!confirm(`Delete scene ${sceneId}?`)) return;
+      // Avoid native window.confirm() which browsers block inside cross-origin iframes (inrealm.cc/admin).
       try {
         await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
           method: 'DELETE',
           headers: authHeaders(false),
         });
-        toast('Scene deleted');
+        toast('场景已删除');
         await refreshAll();
       } catch (e) {
         toast(e.message);
