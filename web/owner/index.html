@@ -232,18 +232,48 @@
     <section id="page-scenes" class="page">
       <div class="grid-2">
         <div class="card">
-          <h2>新建场景</h2>
-          <label>场景名称</label>
-          <input id="newSceneTitle" placeholder="例如：海岛水上展厅" />
+          <h2>1. 创建基础场景（Base Scene A）</h2>
+          <p style="font-size:0.8rem;color:var(--muted);margin:0 0 10px;">
+            选择「地面 + 天空」组合为基础场景 A，可直接发布，也可在下方与多个 Mesh（B/C/D…）组合为完全场景 F。
+          </p>
+          <label>基础场景名称</label>
+          <input id="newSceneTitle" placeholder="例如：瑞士坡地基础场景 / FF14 溪谷基础场景" />
           <label>简介（可选）</label>
           <input id="newSceneDesc" placeholder="可选备注" />
+          <div class="grid-2">
+            <div>
+              <label>选择地面（Ground）</label>
+              <select id="newSceneGround">
+                <option value="ocean">海洋（4-Cascade FFT 海面）</option>
+                <option value="swiss_meadow">瑞士草地（68×68m 平地 + 3D风吹草海）</option>
+                <option value="swiss_alpine">瑞士坡地（68×68m 平地 + 阿尔卑斯草坡/雪山）</option>
+                <option value="snow_alpine">雪地（68×68m 平坦雪原 + 雪坡/冰峰）</option>
+                <option value="stream_valley">溪谷（68×68m 平地 + FF14 级 4-Cascade 河水）</option>
+                <option value="desert_dunes">沙漠（68×68m 平坦沙地 + 风蚀沙丘）</option>
+                <option value="autumn_plains">秋天原野（68×68m 金秋原野 + 3D金黄草海）</option>
+                <option value="forest_glade">森林（68×68m 林间空地 + 3D环绕松林）</option>
+              </select>
+            </div>
+            <div>
+              <label>选择天空（Sky）</label>
+              <select id="newSceneSky">
+                <option value="sky1">天空 1 · 晴空正午 (Alpine Noon)</option>
+                <option value="sky2">天空 2 · 金色晨曦 (Golden Morning)</option>
+                <option value="sky3">天空 3 · 暮色晚霞 (Alpine Sunset)</option>
+                <option value="sky4">天空 4 · 星夜极光 (Starry Night + Aurora)</option>
+              </select>
+            </div>
+          </div>
           <label>可见性</label>
           <select id="newSceneVis">
             <option value="unlisted">未公开（支持 SL 访客直连）</option>
             <option value="public">公开</option>
             <option value="private">私有</option>
           </select>
-          <button class="btn" onclick="createScene()">创建场景</button>
+          <div style="margin-top:4px;">
+            <button class="btn sec" onclick="createBaseScene(false)">创建基础场景（草稿）</button>
+            <button class="btn" onclick="createBaseScene(true)">创建并发布基础场景</button>
+          </div>
         </div>
 
         <div class="card">
@@ -301,18 +331,44 @@
       </div>
 
       <div class="card">
-        <h2>上传独立 GLB 2.0 模型</h2>
+        <h2>2. 组合完全场景（基础场景 A + 多个 Mesh B/C/D → 完全场景 F）</h2>
+        <p style="font-size:0.8rem;color:var(--muted);margin:0 0 10px;">
+          选一个<strong>基础场景 A</strong>（提供地形、河水/草海与天空），再多选 <strong>B、C、D… 多个 .glb Mesh</strong>，即可直接组合成新的<strong>完全场景 F</strong>（也可增量追加到已有场景）。
+        </p>
         <div class="grid-2">
           <div>
-            <label>目标场景</label>
+            <label>选择基础场景 A（提供地面 + 天空）</label>
+            <select id="composeBaseScene"></select>
+          </div>
+          <div>
+            <label>新完全场景 F 名称（留空则更新下方已选目标场景）</label>
+            <input id="composeNewTitle" placeholder="例如：溪谷温泉别墅（F = 溪谷A + 建筑B + 桥C + 树D）" />
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:6px;">
+          <div>
+            <label>或更新已有目标场景</label>
             <select id="glbTargetScene"></select>
           </div>
           <div>
-            <label>GLB 文件（.glb）</label>
-            <input id="glbFileInput" type="file" accept=".glb,model/gltf-binary" />
+            <label>选择多个 Mesh GLB（可一次多选 B、C、D…）</label>
+            <input id="glbFileInput" type="file" accept=".glb,model/gltf-binary" multiple />
           </div>
         </div>
-        <button class="btn sec" onclick="uploadGlbRevision()">上传 GLB 并生成新版本</button>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;">
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+            <input id="composeKeepExisting" type="checkbox" checked style="width:auto;margin:0;" />
+            <span>保留目标场景已有 Mesh（增量叠加）</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+            <input id="composePublishNow" type="checkbox" checked style="width:auto;margin:0;" />
+            <span>组合后立即发布完全场景</span>
+          </label>
+        </div>
+        <div style="margin-top:8px;">
+          <button class="btn" onclick="composeFullScene()">组合生成完全场景（F = A + B/C/D）</button>
+          <button class="btn sec" onclick="uploadGlbRevision()">仅上传单个 GLB 到目标场景</button>
+        </div>
       </div>
 
       <div class="card">
@@ -1301,6 +1357,7 @@
 
       // Select dropdowns
       populateSelect('glbTargetScene', state.scenes, s => `${s.title} (${s.id})`);
+      populateSelect('composeBaseScene', state.scenes.filter(s => s.current_revision >= 1), s => `${s.title} (rev ${s.current_revision})`);
       populateSelect('twTargetScene', state.scenes, s => `${s.title} (${s.id})`);
       populateSelect('assetSceneSelect', state.scenes, s => `${s.title} (rev ${s.current_revision})`);
       populateSelect('pubSceneSelect', state.scenes, s => `${s.title} [${s.status}]`);
@@ -1318,6 +1375,7 @@
           <td>${esc(s.visibility)}</td>
           <td>rev ${s.current_revision}</td>
           <td>
+            ${s.status !== 'published' && s.current_revision >= 1 ? `<button class="btn sm" style="background:var(--ok);" onclick="publishSceneQuick('${esc(s.id)}')">发布</button>` : ''}
             <button class="btn sm sec" data-action="rename-scene" data-scene-id="${esc(s.id)}" data-scene-title="${esc(s.title)}">Rename</button>
             <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
             <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
@@ -1401,21 +1459,110 @@
       }
     }
 
-    async function createScene() {
+    async function createBaseScene(publishNow = false) {
       const title = document.getElementById('newSceneTitle').value.trim();
-      if (!title) return toast('Enter a scene title');
-      await api('/api/v1/scenes', {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({
-          title,
-          description: document.getElementById('newSceneDesc').value.trim(),
-          visibility: document.getElementById('newSceneVis').value,
-        }),
-      });
-      document.getElementById('newSceneTitle').value = '';
-      toast('Scene created');
-      await refreshAll();
+      if (!title) return toast('请输入基础场景名称');
+      const ground_type = document.getElementById('newSceneGround')?.value || 'ocean';
+      const sky_preset = document.getElementById('newSceneSky')?.value || 'sky1';
+      try {
+        const created = await api('/api/v1/scenes', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            title,
+            description: document.getElementById('newSceneDesc').value.trim(),
+            visibility: document.getElementById('newSceneVis').value,
+          }),
+        });
+        await api(`/api/v1/scenes/${encodeURIComponent(created.id)}/base-scene`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            ground_type,
+            sky_preset,
+            publish_now: !!publishNow,
+          }),
+        });
+        document.getElementById('newSceneTitle').value = '';
+        document.getElementById('newSceneDesc').value = '';
+        toast(publishNow
+          ? `已创建并发布基础场景「${title}」（${ground_type} + ${sky_preset}）`
+          : `已创建基础场景草稿「${title}」（可直接发布或组合 Mesh 升级为完全场景）`);
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function publishSceneQuick(sceneId) {
+      try {
+        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+          method: 'PATCH',
+          headers: authHeaders(),
+          body: JSON.stringify({ status: 'published' }),
+        });
+        toast('场景已发布');
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function composeFullScene() {
+      const baseSceneId = document.getElementById('composeBaseScene')?.value || '';
+      const newTitle = document.getElementById('composeNewTitle')?.value.trim() || '';
+      const fileInput = document.getElementById('glbFileInput');
+      const keepExisting = document.getElementById('composeKeepExisting')?.checked !== false;
+      const publishNow = document.getElementById('composePublishNow')?.checked === true;
+
+      let targetSceneId = document.getElementById('glbTargetScene')?.value || '';
+      if (!newTitle && !targetSceneId) return toast('请输入新场景 F 名称，或选择一个已有目标场景');
+      if (!baseSceneId && (!fileInput || !fileInput.files.length)) {
+        return toast('请选择基础场景 A 或至少一个 Mesh GLB');
+      }
+
+      try {
+        if (newTitle) {
+          const created = await api('/api/v1/scenes', {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({
+              title: newTitle,
+              description: baseSceneId ? `Composed from base scene ${baseSceneId}` : '',
+              visibility: document.getElementById('newSceneVis')?.value || 'unlisted',
+            }),
+          });
+          targetSceneId = created.id;
+        }
+
+        const fd = new FormData();
+        if (baseSceneId) fd.append('base_scene_id', baseSceneId);
+        fd.append('keep_existing_models', keepExisting ? 'true' : 'false');
+        fd.append('publish_now', publishNow ? 'true' : 'false');
+        if (fileInput && fileInput.files.length) {
+          for (const f of fileInput.files) {
+            fd.append('files', f);
+          }
+        }
+
+        const rev = await api(`/api/v1/scenes/${encodeURIComponent(targetSceneId)}/compose`, {
+          method: 'POST',
+          headers: authHeaders(false),
+          body: fd,
+        });
+        if (fileInput) fileInput.value = '';
+        const titleEl = document.getElementById('composeNewTitle');
+        if (titleEl) titleEl.value = '';
+        const modelCount = (rev.manifest?.content?.models || []).length;
+        toast(`已组合生成完全场景（v${rev.revision_number}，含 ${modelCount} 个 Mesh）${publishNow ? '并已发布' : ''}`);
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function createScene() {
+      return createBaseScene(false);
     }
 
     async function uploadTerrainWaterRevision() {
