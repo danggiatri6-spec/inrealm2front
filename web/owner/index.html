@@ -442,24 +442,6 @@
           </table>
         </div>
       </div>
-
-      <div class="card">
-        <h2>场景资产清单与完整性校验</h2>
-        <div class="grid-2">
-          <div>
-            <label>选择场景</label>
-            <select id="assetSceneSelect" onchange="loadSceneAssets()"></select>
-          </div>
-          <div style="display:flex;align-items:flex-end;">
-            <button class="btn sec" onclick="runIntegrityAudit()">运行 SHA-256 存储完整性校验</button>
-          </div>
-        </div>
-        <div id="assetSummary" style="margin-top:12px;color:var(--muted);"></div>
-        <table>
-          <thead><tr><th>逻辑路径</th><th>SHA-256</th><th>大小</th><th>版本数</th><th>状态</th></tr></thead>
-          <tbody id="assetsTableBody"></tbody>
-        </table>
-      </div>
     </section>
 
     <!-- PAGE 4: PUBLISHING & REVISIONS -->
@@ -1803,7 +1785,9 @@
     }
 
     async function loadSceneAssets() {
-      const sceneId = document.getElementById('assetSceneSelect').value;
+      const sel = document.getElementById('assetSceneSelect');
+      if (!sel) return;
+      const sceneId = sel.value;
       if (!sceneId) return;
       try {
         const inv = await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/assets`, { headers: authHeaders(false) });
