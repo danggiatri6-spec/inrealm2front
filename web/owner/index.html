@@ -230,138 +230,145 @@
 
     <!-- PAGE 2: SCENE MANAGEMENT -->
     <section id="page-scenes" class="page">
-      <div class="grid-2">
-        <div class="card">
-          <h2>新建场景</h2>
-          <label>场景名称</label>
-          <input id="newSceneTitle" placeholder="例如：海岛水上展厅" />
-          <label>简介（可选）</label>
-          <input id="newSceneDesc" placeholder="可选备注" />
-          <label>可见性</label>
-          <select id="newSceneVis">
-            <option value="unlisted">未公开（支持 SL 访客直连）</option>
-            <option value="public">公开</option>
-            <option value="private">私有</option>
-          </select>
-          <button class="btn" onclick="createScene()">创建场景</button>
-        </div>
-
-        <div class="card">
-          <h2>组合创建正式场景（基础场景 + 选择 GLB）</h2>
-          <label>正式场景名称</label>
-          <input id="composeSceneTitle" placeholder="例如：Forest Glade (TreeGen)" />
-          <div class="grid-2">
-            <div>
-              <label>可见性</label>
-              <select id="composeSceneVis">
-                <option value="public">公开（Public Scene）</option>
-                <option value="unlisted">未公开（Unlisted）</option>
-                <option value="private">私有（Private）</option>
-              </select>
-            </div>
-            <div>
-              <label>基础场景（Ground / Biome）</label>
-              <select id="composeGroundType">
-                <option value="forest_glade">forest_glade（森林空地 · 无内置树）</option>
-                <option value="ocean">ocean（4-Cascade FFT 海洋）</option>
-                <option value="swiss_meadow">swiss_meadow（瑞士草甸）</option>
-                <option value="swiss_alpine">swiss_alpine（瑞士高山草坡）</option>
-                <option value="snow_alpine">snow_alpine（阿尔卑斯雪地）</option>
-                <option value="stream_valley">stream_valley（溪流山谷）</option>
-                <option value="desert_dunes">desert_dunes（沙漠沙丘）</option>
-                <option value="autumn_plains">autumn_plains（秋季草原）</option>
-              </select>
-            </div>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
-            <label style="margin:0;">选择已导入的 GLB 资产</label>
-            <div style="display:flex;gap:6px;">
-              <button class="btn sm sec" type="button" onclick="toggleAllComposeGlbs(true)">全选</button>
-              <button class="btn sm sec" type="button" onclick="toggleAllComposeGlbs(false)">清空</button>
-            </div>
-          </div>
-          <div id="composeGlbChecklist" style="max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:8px;margin-top:6px;background:rgba(15,23,42,0.45);">
-            <div style="color:var(--muted);font-size:0.8rem;">请先到「3. 资产管理」导入 GLB 文件。</div>
-          </div>
-          <button class="btn" style="margin-top:10px;" onclick="composeFormalScene()">创建并发布正式场景</button>
-        </div>
-
-        <div class="card">
-          <h2>地形与海洋配置（Scene Pack v2）</h2>
-          <p style="font-size:0.8rem;color:var(--muted);margin:0 0 10px;">
-            溪流、湖泊与瀑布将根据 <code>.inrealm</code> 文件中的地形印章自动加载；天空与天气请在 Viewer 内实时切换。
-          </p>
-          <label>目标场景</label>
-          <select id="twTargetScene"></select>
-          <div class="grid-2" style="margin-top:8px;align-items:center;">
-            <label style="display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
-              <input id="twEnableOcean" type="checkbox" checked style="width:auto;margin:0;" />
-              <span>加载海洋（4-Cascade FFT 海面）</span>
-            </label>
-            <div>
-              <label>地形基底预设（预留扩展）</label>
-              <select id="twTerrainPreset">
-                <option value="island">海岛（默认）</option>
-                <option value="grassland">草地（预留）</option>
-                <option value="desert">沙漠（预留）</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid-2" style="margin-top:8px;">
-            <div>
-              <label>高度图 PNG（灰度）</label>
-              <input id="twHeightmapInput" type="file" accept=".png,image/png" />
-            </div>
-            <div>
-              <label>可选 RGB 混合图（R=沙, G=草, B=岩）</label>
-              <input id="twSplatmapInput" type="file" accept=".png,image/png" />
-            </div>
-          </div>
-          <div class="grid-3">
-            <div>
-              <label>尺寸 X / Y（米）</label>
-              <input id="twSizeMeters" type="number" value="128" />
-            </div>
-            <div>
-              <label>最大高度（米）</label>
-              <input id="twMaxHeight" type="number" value="28" />
-            </div>
-            <div>
-              <label>海平面高度（米）</label>
-              <input id="twWaterLevel" type="number" step="0.5" value="0" />
-            </div>
-          </div>
-          <input id="twWeather" type="hidden" value="clear" />
-          <div style="margin-top:8px;">
-            <button type="button" class="btn sec" style="width:100%;" onclick="generateSampleIslandHeightmap()">一键生成样例岛屿高度图 (128×128)</button>
-          </div>
-          <div id="twSampleStatus" style="font-size:0.78rem;color:#38bdf8;margin:6px 0;"></div>
-          <button class="btn" onclick="uploadTerrainWaterRevision()">上传地形与海洋配置</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>上传独立 GLB 2.0 模型</h2>
-        <div class="grid-2">
+      <div class="card" style="margin-bottom:16px;">
+        <h2>组合创建正式场景（基础场景 + 选择 GLB）</h2>
+        <div class="grid-3">
           <div>
-            <label>目标场景</label>
-            <select id="glbTargetScene"></select>
+            <label>正式场景名称</label>
+            <input id="composeSceneTitle" placeholder="例如：Forest Glade (TreeGen)" />
           </div>
           <div>
-            <label>GLB 文件（.glb）</label>
-            <input id="glbFileInput" type="file" accept=".glb,model/gltf-binary" />
+            <label>可见性</label>
+            <select id="composeSceneVis">
+              <option value="public">公开（Public Scene）</option>
+              <option value="unlisted">未公开（Unlisted）</option>
+              <option value="private">私有（Private）</option>
+            </select>
+          </div>
+          <div>
+            <label>基础场景（Ground / Biome）</label>
+            <select id="composeGroundType">
+              <option value="forest_glade">forest_glade（森林空地 · 无内置树）</option>
+              <option value="ocean">ocean（4-Cascade FFT 海洋）</option>
+              <option value="swiss_meadow">swiss_meadow（瑞士草甸）</option>
+              <option value="swiss_alpine">swiss_alpine（瑞士高山草坡）</option>
+              <option value="snow_alpine">snow_alpine（阿尔卑斯雪地）</option>
+              <option value="stream_valley">stream_valley（溪流山谷）</option>
+              <option value="desert_dunes">desert_dunes（沙漠沙丘）</option>
+              <option value="autumn_plains">autumn_plains（秋季草原）</option>
+            </select>
           </div>
         </div>
-        <button class="btn sec" onclick="uploadGlbRevision()">上传 GLB 并生成新版本</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+          <label style="margin:0;">选择已导入的 GLB 资产</label>
+          <div style="display:flex;gap:6px;">
+            <button class="btn sm sec" type="button" onclick="toggleAllComposeGlbs(true)">全选</button>
+            <button class="btn sm sec" type="button" onclick="toggleAllComposeGlbs(false)">清空</button>
+          </div>
+        </div>
+        <div id="composeGlbChecklist" style="max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:8px;margin-top:6px;background:rgba(15,23,42,0.45);">
+          <div style="color:var(--muted);font-size:0.8rem;">请先到「3. 资产管理」导入 GLB 文件。</div>
+        </div>
+        <button class="btn" style="margin-top:10px;" onclick="composeFormalScene()">创建并发布正式场景</button>
       </div>
 
-      <div class="card">
+      <div class="card" style="margin-bottom:16px;">
         <h2>场景列表（点「Rez Scene」即可一键换绑，无需 Token）</h2>
         <table>
-          <thead><tr><th>名称与 ID</th><th>状态</th><th>可见性</th><th>当前版本</th><th>操作</th></tr></thead>
+          <thead><tr><th>名称与 ID</th><th>内容（基础地形 / GLB）</th><th>状态</th><th>可见性</th><th>当前版本</th><th>操作</th></tr></thead>
           <tbody id="scenesTableBody"></tbody>
         </table>
       </div>
+
+      <details style="margin-top:12px;">
+        <summary style="cursor:pointer;color:var(--muted);font-size:0.86rem;padding:8px 4px;">
+          高级：旧版空白场景 / 高度图 / 单文件上传
+        </summary>
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="card">
+            <h2>新建空白场景</h2>
+            <label>场景名称</label>
+            <input id="newSceneTitle" placeholder="例如：海岛水上展厅" />
+            <label>简介（可选）</label>
+            <input id="newSceneDesc" placeholder="可选备注" />
+            <label>可见性</label>
+            <select id="newSceneVis">
+              <option value="unlisted">未公开（支持 SL 访客直连）</option>
+              <option value="public">公开</option>
+              <option value="private">私有</option>
+            </select>
+            <button class="btn" onclick="createScene()">创建场景</button>
+          </div>
+
+          <div class="card">
+            <h2>地形与海洋配置（Scene Pack v2）</h2>
+            <p style="font-size:0.8rem;color:var(--muted);margin:0 0 10px;">
+              溪流、湖泊与瀑布将根据 <code>.inrealm</code> 文件中的地形印章自动加载；天空与天气请在 Viewer 内实时切换。
+            </p>
+            <label>目标场景</label>
+            <select id="twTargetScene"></select>
+            <div class="grid-2" style="margin-top:8px;align-items:center;">
+              <label style="display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+                <input id="twEnableOcean" type="checkbox" checked style="width:auto;margin:0;" />
+                <span>加载海洋（4-Cascade FFT 海面）</span>
+              </label>
+              <div>
+                <label>地形基底预设（预留扩展）</label>
+                <select id="twTerrainPreset">
+                  <option value="island">海岛（默认）</option>
+                  <option value="grassland">草地（预留）</option>
+                  <option value="desert">沙漠（预留）</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2" style="margin-top:8px;">
+              <div>
+                <label>高度图 PNG（灰度）</label>
+                <input id="twHeightmapInput" type="file" accept=".png,image/png" />
+              </div>
+              <div>
+                <label>可选 RGB 混合图（R=沙, G=草, B=岩）</label>
+                <input id="twSplatmapInput" type="file" accept=".png,image/png" />
+              </div>
+            </div>
+            <div class="grid-3">
+              <div>
+                <label>尺寸 X / Y（米）</label>
+                <input id="twSizeMeters" type="number" value="128" />
+              </div>
+              <div>
+                <label>最大高度（米）</label>
+                <input id="twMaxHeight" type="number" value="28" />
+              </div>
+              <div>
+                <label>海平面高度（米）</label>
+                <input id="twWaterLevel" type="number" step="0.5" value="0" />
+              </div>
+            </div>
+            <input id="twWeather" type="hidden" value="clear" />
+            <div style="margin-top:8px;">
+              <button type="button" class="btn sec" style="width:100%;" onclick="generateSampleIslandHeightmap()">一键生成样例岛屿高度图 (128×128)</button>
+            </div>
+            <div id="twSampleStatus" style="font-size:0.78rem;color:#38bdf8;margin:6px 0;"></div>
+            <button class="btn" onclick="uploadTerrainWaterRevision()">上传地形与海洋配置</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <h2>上传独立 GLB 2.0 模型</h2>
+          <div class="grid-2">
+            <div>
+              <label>目标场景</label>
+              <select id="glbTargetScene"></select>
+            </div>
+            <div>
+              <label>GLB 文件（.glb）</label>
+              <input id="glbFileInput" type="file" accept=".glb,model/gltf-binary" />
+            </div>
+          </div>
+          <button class="btn sec" onclick="uploadGlbRevision()">上传 GLB 并生成新版本</button>
+        </div>
+      </details>
     </section>
 
     <!-- PAGE: IMAGO SCENE BRIDGE -->
@@ -1380,21 +1387,29 @@
       populateSelect('depGwSelect', state.gateways.filter(g => !g.revoked), g => `${g.label || g.id} (${g.id})`);
 
       // Scenes table
-      document.getElementById('scenesTableBody').innerHTML = state.scenes.map(s => `
+      document.getElementById('scenesTableBody').innerHTML = state.scenes.map(s => {
+        const mc = Number(s.model_count || 0);
+        const gt = s.ground_type || '-';
+        const contentBadge = mc > 0
+          ? `<span class="badge ok">${esc(gt)} · ${mc} 个 GLB</span>`
+          : `<span class="badge warn">${esc(gt)} · 0 个 GLB（空）</span>`;
+        return `
         <tr>
           <td><strong>${esc(s.title)}</strong><div class="mono">${esc(s.id)}</div></td>
+          <td>${contentBadge}</td>
           <td><span class="badge ${s.status === 'published' ? 'ok' : 'warn'}">${esc(s.status)}</span></td>
           <td>${esc(s.visibility)}</td>
           <td>rev ${s.current_revision}</td>
           <td>
-            <button class="btn sm sec" data-action="rename-scene" data-scene-id="${esc(s.id)}" data-scene-title="${esc(s.title)}">Rename</button>
+            <button class="btn sm sec" onclick="startRenameScene('${esc(s.id)}', '${esc(s.title)}')">Rename</button>
             <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
             <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
             <button class="btn sm sec" onclick="previewScene('${esc(s.id)}', ${s.current_revision})">预览</button>
             <button class="btn sm danger" onclick="deleteScene('${esc(s.id)}')">删除</button>
           </td>
         </tr>
-      `).join('') || '<tr><td colspan="5" class="mono">No scenes created yet.</td></tr>';
+      `;
+      }).join('') || '<tr><td colspan="6" class="mono">No scenes created yet.</td></tr>';
 
       // Gateways table
       document.getElementById('gatewaysTableBody').innerHTML = state.gateways.map(g => `
@@ -1483,12 +1498,18 @@
         } else {
           tbody.innerHTML = assets.map(a => `
             <tr>
-              <td><strong>${esc(a.name)}</strong></td>
+              <td>
+                <strong>${esc(a.name)}</strong>
+                <div id="rename-lib-${esc(a.id)}" style="display:none;margin-top:4px;gap:4px;">
+                  <input id="rename-lib-input-${esc(a.id)}" value="${esc(a.name)}" style="padding:3px 6px;font-size:0.78rem;width:140px;" />
+                  <button class="btn sm" type="button" onclick="confirmRenameLibraryGlb('${esc(a.id)}')">保存</button>
+                </div>
+              </td>
               <td class="mono">${esc(a.filename)}</td>
               <td class="mono">${Math.max(1, Math.round((a.size_bytes || 0) / 1024))} KB</td>
               <td class="mono">${esc((a.sha256 || '').slice(0, 12))}...</td>
               <td style="display:flex;gap:6px;">
-                <button class="btn sm sec" onclick="renameLibraryGlb('${esc(a.id)}', '${esc(a.name)}')">改名</button>
+                <button class="btn sm sec" onclick="renameLibraryGlb('${esc(a.id)}')">改名</button>
                 <button class="btn sm danger" onclick="deleteLibraryGlb('${esc(a.id)}')">删除</button>
               </td>
             </tr>
@@ -1548,26 +1569,52 @@
       await loadAssetLibrary(true);
     }
 
-    async function renameLibraryGlb(assetId, currentName) {
-      const next = prompt('输入新的 GLB 名称：', currentName || '');
-      if (!next || !next.trim()) return;
+    function renameLibraryGlb(assetId) {
+      const box = document.getElementById(`rename-lib-${assetId}`);
+      if (!box) return;
+      box.style.display = box.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    async function confirmRenameLibraryGlb(assetId) {
+      const inp = document.getElementById(`rename-lib-input-${assetId}`);
+      const next = (inp?.value || '').trim();
+      if (!next) return toast('请输入新名称');
       await api(`/api/v1/inrealm/owner/asset-library/${encodeURIComponent(assetId)}`, {
         method: 'PATCH',
         headers: authHeaders(),
-        body: JSON.stringify({ name: next.trim() }),
+        body: JSON.stringify({ name: next }),
       });
       toast('GLB 名称已更新');
       await loadAssetLibrary(true);
     }
 
     async function deleteLibraryGlb(assetId) {
-      if (!confirm('确认从资产库删除该 GLB？')) return;
       await api(`/api/v1/inrealm/owner/asset-library/${encodeURIComponent(assetId)}`, {
         method: 'DELETE',
         headers: authHeaders(false),
       });
       toast('已删除 GLB 资产');
       await loadAssetLibrary(true);
+    }
+
+    async function startRenameScene(sceneId, currentTitle) {
+      const titleInput = document.getElementById('composeSceneTitle');
+      if (titleInput) {
+        const val = titleInput.value.trim();
+        if (val && val !== currentTitle) {
+          await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+            method: 'PATCH',
+            headers: authHeaders(),
+            body: JSON.stringify({ title: val }),
+          });
+          toast(`已重命名为 ${val}`);
+          await refreshAll();
+          return;
+        }
+        titleInput.value = currentTitle;
+        titleInput.focus();
+        toast('请在上方「正式场景名称」输入新名字后再点一次 Rename');
+      }
     }
 
     async function composeFormalScene() {
