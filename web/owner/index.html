@@ -284,6 +284,28 @@
         <button class="btn" style="margin-top:10px;" onclick="composeFormalScene()">创建并发布正式场景</button>
       </div>
 
+      <div id="safeDeleteModal" class="card" style="display:none;margin-bottom:16px;border-color:#f59e0b;">
+        <h2 id="safeDeleteTitle" style="margin-top:0;">安全删除场景</h2>
+        <p id="safeDeleteInfo" class="subtitle" style="margin-bottom:10px;"></p>
+        <div class="grid-2" style="gap:12px;">
+          <div style="border:1px solid var(--border);border-radius:8px;padding:12px;">
+            <div style="font-weight:600;margin-bottom:6px;">方式 1：替换为其他场景并立即删除</div>
+            <label>选择替换目标场景</label>
+            <select id="safeDeleteReplaceSelect"></select>
+            <button class="btn" style="margin-top:8px;width:100%;" onclick="confirmSafeDelete('replace')">替换并立即删除</button>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:8px;padding:12px;">
+            <div style="font-weight:600;margin-bottom:6px;">方式 2：提醒用户 5 天内更换，5 天后自动删除</div>
+            <p style="font-size:0.78rem;color:var(--muted);margin:0 0 8px;">通过在线通知 Bot 向受影响用户发送 SL IM 提醒，5 天后系统自动解绑并删除。</p>
+            <button class="btn danger" style="width:100%;" onclick="confirmSafeDelete('notify_5d')">发 IM 提醒并 5 天后删除</button>
+          </div>
+        </div>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
+          <button class="btn sm danger" onclick="confirmSafeDelete('immediate')">忽略绑定直接强制删除</button>
+          <button class="btn sm sec" onclick="document.getElementById('safeDeleteModal').style.display='none'">取消</button>
+        </div>
+      </div>
+
       <div class="card" style="margin-bottom:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
           <h2 style="margin:0;">场景与预设列表（点「Rez Scene」一键换绑）</h2>
@@ -2086,14 +2108,70 @@
       }
     }
 
+    let pendingSafeDeleteSceneId = '';
+
     async function deleteScene(sceneId) {
-      // Avoid native window.confirm() which browsers block inside cross-origin iframes (inrealm.cc/admin).
       try {
-        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
-          method: 'DELETE',
+        const usage = await api(`/api/v1/inrealm/owner/scenes/${encodeURIComponent(sceneId)}/usage`, {
           headers: authHeaders(false),
         });
-        toast('场景已删除');
+        if (!usage.active_binding_count) {
+          await api(`/api/v1/inrealm/owner/scenes/${encodeURIComponent(sceneId)}/safe-delete`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ mode: 'immediate' }),
+          });
+          toast('场景已删除');
+          await refreshAll();
+          return;
+        }
+        pendingSafeDeleteSceneId = sceneId;
+        const modal = document.getElementById('safeDeleteModal');
+        const titleEl = document.getElementById('safeDeleteTitle');
+        const infoEl = document.getElementById('safeDeleteInfo');
+        const sel = document.getElementById('safeDeleteReplaceSelect');
+        if (titleEl) titleEl.textContent = `安全删除场景：${usage.title}`;
+        const userNames = (usage.affected_users || []).map(u => u.avatar_name).filter(Boolean).join(', ');
+        if (infoEl) {
+          infoEl.textContent = `当前有 ${usage.active_binding_count} 个地块正在使用此场景${userNames ? `（受影响用户：${userNames}）` : ''}。请选择处理方式：`;
+        }
+        if (sel) {
+          const others = (state.scenes || []).filter(s => s.id !== sceneId && s.visibility === 'public');
+          sel.innerHTML = others.map(s => `<option value="${esc(s.id)}">${esc(s.title)} (${esc(s.id)})</option>`).join('')
+            || '<option value="">暂无其他公用场景</option>';
+        }
+        if (modal) {
+          modal.style.display = 'block';
+          modal.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    async function confirmSafeDelete(mode) {
+      if (!pendingSafeDeleteSceneId) return;
+      const body = { mode };
+      if (mode === 'replace') {
+        const rep = document.getElementById('safeDeleteReplaceSelect')?.value || '';
+        if (!rep) return toast('请先选择替换目标场景');
+        body.replacement_scene_id = rep;
+      }
+      try {
+        const res = await api(`/api/v1/inrealm/owner/scenes/${encodeURIComponent(pendingSafeDeleteSceneId)}/safe-delete`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify(body),
+        });
+        document.getElementById('safeDeleteModal').style.display = 'none';
+        pendingSafeDeleteSceneId = '';
+        if (res.action === 'replaced_and_deleted') {
+          toast(`已将 ${res.rebound_count} 个地块替换为「${res.replacement_title}」并删除旧场景`);
+        } else if (res.action === 'scheduled_5d_delete') {
+          toast(`已向 ${res.notified_count} 位用户写入 5 天更换提醒，系统将于 5 天后自动删除`);
+        } else {
+          toast('场景已删除');
+        }
         await refreshAll();
       } catch (e) {
         toast(e.message);
