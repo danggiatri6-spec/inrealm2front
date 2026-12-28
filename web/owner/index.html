@@ -167,16 +167,21 @@
     <div class="brand">InRealm2 管理控制台<span>场景上传 · 一键 Rez · 地块绑定</span></div>
     <nav id="nav">
       <button class="active" data-page="dashboard">1. 总览</button>
-      <button data-page="scenes">2. 场景管理</button>
-      <button data-page="assets">3. 资产管理</button>
-      <button data-page="publishing">4. 发布与导出</button>
-      <button data-page="gateways">5. 地块与联动</button>
-      <button data-page="deployments">6. SL 部署任务</button>
-      <button data-page="parcel-access">7. 地块建造权限</button>
-      <button data-page="scene-users">8. Scene 用户</button>
-      <button data-page="region-owners">9. Region Owner Grants</button>
-      <button data-page="scene-avatar-grants">10. Scene Avatar Access</button>
-      <button data-page="imago">11. Imago 场景桥接</button>
+      <button data-page="scenes">2. 场景与预设</button>
+      <button data-page="assets">3. GLB 资产库</button>
+      <button data-page="scene-users">4. Scene 用户与资产</button>
+      <button data-page="gateways">5. 地块与立体部署</button>
+      <details style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;">
+        <summary style="cursor:pointer;color:var(--muted);font-size:0.8rem;padding:4px 8px;">高级与系统设置</summary>
+        <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+          <button data-page="publishing">发布与导出</button>
+          <button data-page="deployments">SL 部署任务</button>
+          <button data-page="parcel-access">地块建造权限</button>
+          <button data-page="region-owners">Region Owner Grants</button>
+          <button data-page="scene-avatar-grants">Scene Avatar Access</button>
+          <button data-page="imago">Imago 场景桥接</button>
+        </div>
+      </details>
     </nav>
     <div class="auth-box">
       <label>云端 API 地址（自动识别同源）</label>
@@ -491,6 +496,64 @@
 
     <!-- PAGE 5: GATEWAYS & REGIONS -->
     <section id="page-gateways" class="page">
+      <div class="card" style="margin-bottom:16px;">
+        <h2>立体多层 Region 一键部署</h2>
+        <p class="subtitle">设定第一层高度、中心位置、每层间隔与最高上限，一键在同一个 SL Region 垂直批量部署多层互不干扰的天空场景。</p>
+        <div class="grid-3">
+          <div>
+            <label>Region 名称</label>
+            <input id="stackRegionName" value="Halosaur" placeholder="例如：Halosaur" />
+          </div>
+          <div>
+            <label>中心 X (0~256)</label>
+            <input id="stackCenterX" type="number" min="0" max="256" value="128" />
+          </div>
+          <div>
+            <label>中心 Y (0~256)</label>
+            <input id="stackCenterY" type="number" min="0" max="256" value="128" />
+          </div>
+        </div>
+        <div class="grid-3" style="margin-top:8px;">
+          <div>
+            <label>第一层高度 Z (m)</label>
+            <input id="stackFirstZ" type="number" min="20" max="4000" value="200" />
+          </div>
+          <div>
+            <label>层高间隔 (m/层)</label>
+            <input id="stackStepZ" type="number" min="30" max="2000" value="200" />
+          </div>
+          <div>
+            <label>最高不超过 Z (m)</label>
+            <input id="stackMaxZ" type="number" min="50" max="4096" value="3800" />
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <label>楼层场景分配方式</label>
+            <select id="stackAssignMode">
+              <option value="round_robin">按所有「公用场景」轮流填充</option>
+              <option value="single">所有楼层使用同一个指定场景</option>
+            </select>
+          </div>
+          <div>
+            <label>指定场景（选择统一场景时生效）</label>
+            <select id="stackSingleScene"></select>
+          </div>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="btn sec" type="button" onclick="previewRegionStack()">预览楼层</button>
+          <button class="btn" type="button" onclick="deployRegionStack()">一键部署立体多层</button>
+          <button class="btn danger" type="button" onclick="clearRegionStack()">清空该 Region 多层绑定</button>
+          <span id="stackSummary" class="subtitle" style="margin:0;"></span>
+        </div>
+        <div id="stackPreviewWrap" style="display:none;margin-top:10px;max-height:220px;overflow-y:auto;">
+          <table>
+            <thead><tr><th>楼层</th><th>高度 (Z)</th><th>中心 (X, Y)</th><th>分配场景</th></tr></thead>
+            <tbody id="stackPreviewBody"></tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- P0: Live Viewer Heartbeat & Parcel Hit Telemetry Bar -->
       <div class="gw-telemetry-bar" id="gwTelemetryBar">
         <div class="gw-status-pills" id="gwStatusPills">
@@ -1088,6 +1151,7 @@
                 <button class="btn ${isCreator ? 'sec' : ''}" style="padding:4px 8px;font-size:0.76rem;" onclick="toggleSceneUserRole('${esc(u.avatar_name)}', '${isCreator ? 'user' : 'creator'}')">${isCreator ? '降为 User' : '提权 Creator'}</button>
                 <button class="btn sec" style="padding:4px 8px;font-size:0.76rem;" onclick="topupSceneUser('${esc(u.avatar_name)}')">充值</button>
                 <button class="btn sec" style="padding:4px 8px;font-size:0.76rem;" onclick="editSceneUser('${esc(u.avatar_name)}')">编辑</button>
+                ${u.purge_eligible ? `<button class="btn danger" style="padding:4px 8px;font-size:0.76rem;" onclick="purgeExpiredUserAssets('${esc(u.avatar_name)}')">清理到期资产(${esc(u.overdue_days)}天)</button>` : ''}
                 <button class="btn danger" style="padding:4px 8px;font-size:0.76rem;" onclick="removeSceneUser('${esc(u.avatar_name)}')">移除</button>
               </td>
             </tr>
@@ -1180,6 +1244,110 @@
         });
         toast('已删除用户模型');
         await openSceneUserAssets(avatarName);
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function purgeExpiredUserAssets(avatarName) {
+      try {
+        const res = await api(`/api/v1/inrealm/owner/scene-users/${encodeURIComponent(avatarName)}/purge-expired`, {
+          method: 'POST',
+          headers: authHeaders(false),
+        });
+        toast(`已清理 ${res.avatar_name}：删除 ${res.deleted_models} 个模型、${res.deleted_presets} 个私人预设`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    let stackedFloorsPlan = [];
+
+    function previewRegionStack() {
+      const region = (document.getElementById('stackRegionName')?.value || '').trim();
+      const cx = parseFloat(document.getElementById('stackCenterX')?.value || '128') || 128;
+      const cy = parseFloat(document.getElementById('stackCenterY')?.value || '128') || 128;
+      const firstZ = parseFloat(document.getElementById('stackFirstZ')?.value || '200');
+      const stepZ = Math.max(30, parseFloat(document.getElementById('stackStepZ')?.value || '200'));
+      const maxZ = Math.min(4096, parseFloat(document.getElementById('stackMaxZ')?.value || '3800'));
+      const mode = document.getElementById('stackAssignMode')?.value || 'round_robin';
+      const singleId = document.getElementById('stackSingleScene')?.value || '';
+      const pubScenes = (state.scenes || []).filter(s => s.visibility === 'public');
+      if (!region) return toast('请填写 Region 名称');
+      if (pubScenes.length === 0) return toast('请先至少创建一个公用场景');
+      if (firstZ > maxZ) return toast('第一层高度不能大于最高上限');
+
+      stackedFloorsPlan = [];
+      let floor = 1;
+      for (let z = firstZ; z <= maxZ + 0.01 && floor <= 200; z += stepZ, floor++) {
+        const sid = (mode === 'single' && singleId)
+          ? singleId
+          : pubScenes[(floor - 1) % pubScenes.length].id;
+        stackedFloorsPlan.push({ floor, z: Math.round(z * 10) / 10, scene_id: sid });
+      }
+      const wrap = document.getElementById('stackPreviewWrap');
+      const body = document.getElementById('stackPreviewBody');
+      const summary = document.getElementById('stackSummary');
+      if (summary) summary.textContent = `共 ${stackedFloorsPlan.length} 层（${firstZ}m ~ ${stackedFloorsPlan[stackedFloorsPlan.length - 1]?.z}m）`;
+      if (body) {
+        body.innerHTML = stackedFloorsPlan.map((f, idx) => `
+          <tr>
+            <td class="mono">${f.floor}F</td>
+            <td class="mono">${f.z} m</td>
+            <td class="mono">(${cx}, ${cy})</td>
+            <td>
+              <select onchange="stackedFloorsPlan[${idx}].scene_id = this.value">
+                ${pubScenes.map(s => `<option value="${esc(s.id)}" ${s.id === f.scene_id ? 'selected' : ''}>${esc(s.title)}</option>`).join('')}
+              </select>
+            </td>
+          </tr>
+        `).join('');
+      }
+      if (wrap) wrap.style.display = 'block';
+    }
+
+    async function deployRegionStack() {
+      if (stackedFloorsPlan.length === 0) previewRegionStack();
+      if (stackedFloorsPlan.length === 0) return;
+      const region = (document.getElementById('stackRegionName')?.value || '').trim();
+      const cx = parseFloat(document.getElementById('stackCenterX')?.value || '128') || 128;
+      const cy = parseFloat(document.getElementById('stackCenterY')?.value || '128') || 128;
+      const firstZ = parseFloat(document.getElementById('stackFirstZ')?.value || '200');
+      const stepZ = Math.max(30, parseFloat(document.getElementById('stackStepZ')?.value || '200'));
+      const maxZ = Math.min(4096, parseFloat(document.getElementById('stackMaxZ')?.value || '3800'));
+      try {
+        const res = await api('/api/v1/inrealm/owner/region-stack/deploy', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            region_name: region,
+            center_x: cx,
+            center_y: cy,
+            first_floor_z: firstZ,
+            step_z: stepZ,
+            max_z: maxZ,
+            replace_existing: true,
+            floors: stackedFloorsPlan,
+          }),
+        });
+        toast(`立体部署成功：${res.region_name} 已部署 ${res.deployed_count} 层场景`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message);
+      }
+    }
+
+    async function clearRegionStack() {
+      const region = (document.getElementById('stackRegionName')?.value || '').trim();
+      if (!region) return toast('请填写 Region 名称');
+      try {
+        const res = await api(`/api/v1/inrealm/owner/region-stack/${encodeURIComponent(region)}`, {
+          method: 'DELETE',
+          headers: authHeaders(false),
+        });
+        toast(`已清空 ${res.region_name} 的 ${res.deleted_bindings} 层立体绑定`);
+        await refreshAll();
       } catch (err) {
         toast(err.message);
       }
@@ -1562,6 +1730,7 @@
       populateSelect('sceneAvatarGrantScene', state.scenes, s => `${s.title} [${s.visibility}]`);
       populateSelect('bindGwSelect', state.gateways.filter(g => !g.revoked), g => `${g.label || g.id} (${g.id})`);
       populateSelect('bindSceneSelect', state.scenes, s => `${s.title} [${s.status}]`);
+      populateSelect('stackSingleScene', state.scenes.filter(s => s.visibility === 'public'), s => `${s.title} (${s.id})`);
       populateSelect('depSceneSelect', published, s => `${s.title} (rev ${s.current_revision})`);
       populateSelect('depGwSelect', state.gateways.filter(g => !g.revoked), g => `${g.label || g.id} (${g.id})`);
 
