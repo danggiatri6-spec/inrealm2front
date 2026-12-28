@@ -6,6 +6,8 @@
   <title>Three.js 3D 自然山川大场景</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     * { box-sizing: border-box; }
@@ -91,6 +93,10 @@
 
     <!-- 右上角控制面板开关 -->
     <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-export-inrealm" title="导出轻量化 GLB + manifest.json 到 InRealm"
+        class="glass-panel hover:bg-emerald-500/25 active:scale-95 transition rounded-xl px-3 py-2 text-xs font-medium text-emerald-200 border border-emerald-400/30 flex items-center gap-1.5">
+        <span id="export-inrealm-label">导出 InRealm 包</span>
+      </button>
       <button id="btn-regenerate" title="生成新的随机山川地形"
         class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-xl px-3 py-2 text-xs font-medium text-white flex items-center gap-1.5">
         <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1799,6 +1805,9 @@
       let mountainMistSprites = [];
       let mountainMistSpriteMat = null;
       let plotGuideGroup = null;
+      let exportTreeArchetypes = null;
+      let exportTreeInstances = [];
+      let exportTerrainGeo = null;
       let riverRockUniformArray = [];
 
       function clearWorldGroup() {
@@ -1992,6 +2001,7 @@
         const mesh = new THREE.Mesh(geo, mat);
         mesh.receiveShadow = true;
         mesh.castShadow = true;
+        exportTerrainGeo = geo;
         worldGroup.add(mesh);
       }
 
@@ -3518,6 +3528,13 @@
         }
 
         const lib = createTreeGenLibrary();
+        exportTreeInstances = [];
+        const pushExp = (type, arr) => arr.forEach(t => exportTreeInstances.push({ type, x: t.x, y: t.y - 0.45, z: t.z, scaleW: t.scaleW, scaleH: t.scaleH, rotY: t.rotY }));
+        pushExp('cypress', cypressCandidates);
+        pushExp('pine', pineCandidates);
+        pushExp('larch', larchCandidates);
+        pushExp('stone_pine', stonePineCandidates);
+        pushExp('birch', birchCandidates);
         const dummy = new THREE.Object3D();
         const col = new THREE.Color();
 
@@ -3584,6 +3601,7 @@
         attachTreeWindSway(larchLeafMat, true, 'larch');
         attachTreeWindSway(broadleafMat, true, 'birch');
         seasonalMaterials = { cypress: cypressLeafMat, pine: pineLeafMat, larch: larchLeafMat, birch: broadleafMat };
+        exportTreeArchetypes = { lib, pineBarkMat, birchBarkMat, cypressLeafMat, pineLeafMat, larchLeafMat, broadleafMat };
 
         function spawnTreeInstanced(archetype, barkMat, leafMat, list, colorFn) {
           if (list.length === 0) return;
@@ -4470,6 +4488,119 @@
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      
+      async function exportObjectToGlb(obj) {
+        return new Promise((resolve, reject) => {
+          const exporter = new THREE.GLTFExporter();
+          exporter.parse(obj, res => resolve(res), err => reject(err), { binary: true });
+        });
+      }
+
+      function buildBakedTerrainMeshForExport() {
+        const geo = exportTerrainGeo.clone();
+        const pos = geo.attributes.position;
+        const nrm = geo.attributes.normal;
+        const cols = new Float32Array(pos.count * 3);
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          const ny = nrm.getY(i);
+          let r = 0.24, g = 0.42, b = 0.16; // lush alpine meadow
+          if (y < 0.2) { r = 0.36; g = 0.33; b = 0.26; } // riverbed cobble
+          else if (y > 58.0 && ny > 0.42) { r = 0.94; g = 0.96; b = 0.99; } // snow cap
+          else if (ny < 0.62 || y > 46.0) { r = 0.44; g = 0.45; b = 0.47; } // granite cliff
+          cols[i * 3] = r; cols[i * 3 + 1] = g; cols[i * 3 + 2] = b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04 });
+        return new THREE.Mesh(geo, mat);
+      }
+
+      document.getElementById('btn-export-inrealm').addEventListener('click', async () => {
+        const lbl = document.getElementById('export-inrealm-label');
+        if (!window.THREE?.GLTFExporter || !window.JSZip || !exportTreeArchetypes || !exportTerrainGeo) {
+          alert('导出组件尚未加载完成，请稍后重试');
+          return;
+        }
+        try {
+          lbl.textContent = '正在导出 GLB...';
+          const zip = new JSZip();
+          const modelsFolder = zip.folder('assets/models');
+
+          const terrainMesh = buildBakedTerrainMeshForExport();
+          const terrainGlb = await exportObjectToGlb(terrainMesh);
+          modelsFolder.file('terrain.glb', terrainGlb);
+          terrainMesh.geometry.dispose();
+          terrainMesh.material.dispose();
+
+          const { lib, pineBarkMat, birchBarkMat, cypressLeafMat, pineLeafMat, larchLeafMat, broadleafMat } = exportTreeArchetypes;
+          const protoDefs = [
+            { key: 'cypress', file: 'tree_cypress.glb', arch: lib.tallCypress, bark: pineBarkMat, leaf: cypressLeafMat },
+            { key: 'pine', file: 'tree_pine.glb', arch: lib.tallPine, bark: pineBarkMat, leaf: pineLeafMat },
+            { key: 'larch', file: 'tree_larch.glb', arch: lib.europeanLarch, bark: pineBarkMat, leaf: larchLeafMat },
+            { key: 'stone_pine', file: 'tree_stone_pine.glb', arch: lib.swissStonePine, bark: pineBarkMat, leaf: pineLeafMat },
+            { key: 'birch', file: 'tree_birch.glb', arch: lib.tallBirch, bark: birchBarkMat, leaf: broadleafMat }
+          ];
+          const assetByType = {};
+          for (const p of protoDefs) {
+            const grp = new THREE.Group();
+            grp.add(new THREE.Mesh(p.arch.branchGeo, p.bark));
+            grp.add(new THREE.Mesh(p.arch.leafGeo, p.leaf));
+            const glb = await exportObjectToGlb(grp);
+            modelsFolder.file(p.file, glb);
+            assetByType[p.key] = 'assets/models/' + p.file;
+          }
+
+          const models = [{
+            id: 'alpine_terrain',
+            name: 'Snow Mountain Terrain',
+            asset: 'assets/models/terrain.glb',
+            position: [-plotCenterX, plotCenterZ, -PLOT_ELEVATION],
+            rotation: [0, 0, 0, 1],
+            scale: [1, 1, 1]
+          }];
+          exportTreeInstances.forEach((t, idx) => {
+            const halfYaw = -t.rotY * 0.5;
+            models.push({
+              id: 'tree_' + idx,
+              name: t.type + '_' + idx,
+              asset: assetByType[t.type],
+              position: [t.x - plotCenterX, -(t.z - plotCenterZ), t.y - PLOT_ELEVATION],
+              rotation: [0, 0, Math.sin(halfYaw), Math.cos(halfYaw)],
+              scale: [t.scaleW, t.scaleW, t.scaleH]
+            });
+          });
+
+          const manifest = {
+            formatVersion: 1,
+            scene: { id: 'scene_alpine_valley_export', name: 'Snow Mountain River Valley (Exported)' },
+            ground_type: 'none',
+            ocean_enabled: true,
+            env_settings: {
+              ground_biome: 0,
+              cloud: 0.85,
+              sun: 0.58,
+              water_hue: 0.42
+            },
+            content: { models }
+          };
+          zip.file('manifest.json', JSON.stringify(manifest, null, 2));
+
+          lbl.textContent = '打包 ZIP...';
+          const blob = await zip.generateAsync({ type: 'blob' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'alpine_valley_inrealm_pack.zip';
+          a.click();
+          URL.revokeObjectURL(a.href);
+          lbl.textContent = '导出成功';
+          setTimeout(() => { lbl.textContent = '导出 InRealm 包'; }, 2500);
+        } catch (err) {
+          console.error(err);
+          lbl.textContent = '导出失败';
+          setTimeout(() => { lbl.textContent = '导出 InRealm 包'; }, 2500);
+        }
       });
 
       // 初始化世界与动画循环
