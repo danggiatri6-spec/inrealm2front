@@ -695,22 +695,30 @@
             <input id="sceneUserBalanceInput" type="number" value="0" />
           </div>
           <div>
+            <label>角色权限</label>
+            <select id="sceneUserRoleInput">
+              <option value="user">普通用户 (User · 可导入模型 / 仅 Private Scene)</option>
+              <option value="creator">创作者 (Creator · 可导入模型 &amp; 另存为 Public Scene)</option>
+            </select>
+          </div>
+          <div>
             <label>备注（可选）</label>
             <input id="sceneUserLabelInput" placeholder="例如：首月包月用户" />
           </div>
-          <div style="display:flex;align-items:flex-end;gap:10px;">
-            <label style="display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;cursor:pointer;white-space:nowrap;">
-              <input id="sceneUserAutoBillInput" type="checkbox" checked style="width:auto;margin:0;" />
-              <span>自动扣费</span>
-            </label>
-            <button class="btn" style="flex:1;" onclick="addSceneUser()">保存用户</button>
-          </div>
+        </div>
+        <div style="margin-top:10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;white-space:nowrap;">
+            <input id="sceneUserAutoBillInput" type="checkbox" checked style="width:auto;margin:0;" />
+            <span>自动扣费</span>
+          </label>
+          <button class="btn" onclick="addSceneUser()">保存用户</button>
         </div>
         <div style="margin-top:16px;overflow-x:auto;">
           <table>
             <thead>
               <tr>
                 <th>Avatar 名称</th>
+                <th>角色权限</th>
                 <th>单价 (L$/周/Scene)</th>
                 <th>并发 Scene</th>
                 <th>已绑定 Parcel / 坐标(高度)</th>
@@ -718,11 +726,11 @@
                 <th>已付余额</th>
                 <th>状态</th>
                 <th>上次扣费</th>
-                <th style="width:190px;">操作</th>
+                <th style="width:260px;">操作</th>
               </tr>
             </thead>
             <tbody id="sceneUsersTableBody">
-              <tr><td colspan="9" style="color:var(--muted);">点击「连接并同步」或「刷新列表」加载。</td></tr>
+              <tr><td colspan="10" style="color:var(--muted);">点击「连接并同步」或「刷新列表」加载。</td></tr>
             </tbody>
           </table>
         </div>
@@ -1008,9 +1016,13 @@
         state.sceneUsers = users;
         const envUsers = data.env_users || [];
         if (users.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);">数据库暂无已登记的 Scene 用户。</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="10" style="color:var(--muted);">数据库暂无已登记的 Scene 用户。</td></tr>';
         } else {
           tbody.innerHTML = users.map(u => {
+            const isCreator = u.role === 'creator' || Boolean(u.is_creator);
+            const roleBadge = isCreator
+              ? '<span class="badge ok" style="background:rgba(168,85,247,0.22);color:#d8b4fe;border:1px solid rgba(192,132,252,0.45);">Creator</span>'
+              : '<span class="badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;">User</span>';
             const bindings = Array.isArray(u.active_bindings) ? u.active_bindings : [];
             const parcelCell = bindings.length === 0
               ? '<span style="color:var(--muted);">未绑定</span>'
@@ -1026,6 +1038,7 @@
             return `
             <tr>
               <td class="mono">${esc(u.avatar_name)}${u.label ? `<div style="font-size:0.75rem;color:var(--muted);">${esc(u.label)}</div>` : ''}</td>
+              <td>${roleBadge}</td>
               <td class="mono">L$${esc(u.price_linden_per_week_scene)}</td>
               <td class="mono">${esc(u.max_concurrent_scenes)}</td>
               <td>${parcelCell}</td>
@@ -1034,6 +1047,7 @@
               <td>${billingStatusBadge(u.billing_status)}${u.auto_bill_enabled ? '' : '<div style="font-size:0.72rem;color:var(--muted);">已暂停扣费</div>'}</td>
               <td class="mono">${u.last_billed_at ? esc(u.last_billed_at.slice(0, 10)) : '未扣费'}</td>
               <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn ${isCreator ? 'sec' : ''}" style="padding:4px 8px;font-size:0.76rem;" onclick="toggleSceneUserRole('${esc(u.avatar_name)}', '${isCreator ? 'user' : 'creator'}')">${isCreator ? '降为 User' : '提权 Creator'}</button>
                 <button class="btn sec" style="padding:4px 8px;font-size:0.76rem;" onclick="topupSceneUser('${esc(u.avatar_name)}')">充值</button>
                 <button class="btn sec" style="padding:4px 8px;font-size:0.76rem;" onclick="editSceneUser('${esc(u.avatar_name)}')">编辑</button>
                 <button class="btn danger" style="padding:4px 8px;font-size:0.76rem;" onclick="removeSceneUser('${esc(u.avatar_name)}')">移除</button>
@@ -1058,9 +1072,25 @@
       document.getElementById('sceneUserPriceInput').value = u.price_linden_per_week_scene;
       document.getElementById('sceneUserCountInput').value = u.max_concurrent_scenes;
       document.getElementById('sceneUserBalanceInput').value = u.paid_balance_linden;
+      const roleSel = document.getElementById('sceneUserRoleInput');
+      if (roleSel) roleSel.value = (u.role === 'creator' || u.is_creator) ? 'creator' : 'user';
       document.getElementById('sceneUserLabelInput').value = u.label || '';
       document.getElementById('sceneUserAutoBillInput').checked = Boolean(u.auto_bill_enabled);
       toast(`已载入 ${u.avatar_name}，修改后点击「保存用户」`);
+    }
+
+    async function toggleSceneUserRole(avatarName, nextRole) {
+      try {
+        const res = await api(`/api/v1/inrealm/owner/scene-users/${encodeURIComponent(avatarName)}/role`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ role: nextRole }),
+        });
+        toast(`${res.avatar_name} 权限已更新为 ${res.role === 'creator' ? 'Creator（可另存为 Public Scene）' : '普通 User（仅 Private Scene）'}`);
+        await loadSceneUsers(true);
+      } catch (err) {
+        toast(err.message);
+      }
     }
 
     async function addSceneUser() {
@@ -1068,6 +1098,7 @@
       const price = parseInt(document.getElementById('sceneUserPriceInput')?.value || '65', 10);
       const count = parseInt(document.getElementById('sceneUserCountInput')?.value || '1', 10);
       const balance = parseInt(document.getElementById('sceneUserBalanceInput')?.value || '0', 10);
+      const role = document.getElementById('sceneUserRoleInput')?.value || 'user';
       const label = (document.getElementById('sceneUserLabelInput')?.value || '').trim();
       const autoBill = Boolean(document.getElementById('sceneUserAutoBillInput')?.checked);
       if (!avatarName) return toast('请输入 SL Avatar 名称');
@@ -1077,6 +1108,7 @@
           headers: authHeaders(),
           body: JSON.stringify({
             avatar_name: avatarName,
+            role,
             label,
             price_linden_per_week_scene: Math.max(0, Number.isFinite(price) ? price : 65),
             max_concurrent_scenes: Math.max(1, Number.isFinite(count) ? count : 1),
