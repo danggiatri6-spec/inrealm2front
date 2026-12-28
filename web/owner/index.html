@@ -1330,6 +1330,7 @@
 
     function populateSelect(id, items, labelFn) {
       const el = document.getElementById(id);
+      if (!el) return;
       const prev = el.value;
       el.innerHTML = items.map(it => `<option value="${esc(it.id)}">${esc(labelFn(it))}</option>`).join('');
       if (prev && items.some(it => String(it.id) === String(prev))) el.value = prev;
@@ -1360,7 +1361,6 @@
       // Select dropdowns
       populateSelect('glbTargetScene', state.scenes, s => `${s.title} (${s.id})`);
       populateSelect('twTargetScene', state.scenes, s => `${s.title} (${s.id})`);
-      populateSelect('assetSceneSelect', state.scenes, s => `${s.title} (rev ${s.current_revision})`);
       populateSelect('pubSceneSelect', state.scenes, s => `${s.title} [${s.status}]`);
       populateSelect('sceneAvatarGrantScene', state.scenes, s => `${s.title} [${s.visibility}]`);
       populateSelect('bindGwSelect', state.gateways.filter(g => !g.revoked), g => `${g.label || g.id} (${g.id})`);
@@ -1808,7 +1808,9 @@
     }
 
     async function runIntegrityAudit() {
-      const sceneId = document.getElementById('assetSceneSelect').value;
+      const sel = document.getElementById('assetSceneSelect');
+      if (!sel) return;
+      const sceneId = sel.value;
       if (!sceneId) return;
       try {
         const rep = await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}/assets/integrity-audit`, {
