@@ -278,6 +278,20 @@
         <button class="btn" style="margin-top:10px;" onclick="composeFormalScene()">创建并发布正式场景</button>
       </div>
 
+      <div id="editCapsModal" class="card" style="display:none;margin-bottom:16px;border-color:#38bdf8;">
+        <h2 id="editCapsTitle" style="margin-top:0;">编辑场景能力（控制 Viewer 显示哪些设置项）</h2>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:10px 0 14px;">
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapSky" type="checkbox" checked style="width:auto;margin:0;" /><span>天空（Sky）</span></label>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapOcean" type="checkbox" style="width:auto;margin:0;" /><span>海水（Ocean）</span></label>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapRiverLake" type="checkbox" style="width:auto;margin:0;" /><span>溪水 / 湖水（River &amp; Lake）</span></label>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapSeason" type="checkbox" style="width:auto;margin:0;" /><span>四季切换（Season）</span></label>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" onclick="saveSceneCapabilities()">保存场景能力</button>
+          <button class="btn sec" onclick="document.getElementById('editCapsModal').style.display='none'">取消</button>
+        </div>
+      </div>
+
       <div id="safeDeleteModal" class="card" style="display:none;margin-bottom:16px;border-color:#f59e0b;">
         <h2 id="safeDeleteTitle" style="margin-top:0;">安全删除场景</h2>
         <p id="safeDeleteInfo" class="subtitle" style="margin-bottom:10px;"></p>
@@ -1697,15 +1711,23 @@
           ? '<span class="badge ok">公用场景</span>'
           : '<span class="badge warn">我的预设</span>';
         const creator = s.creator_name || '管理员';
+        const caps = s.capabilities || { sky: true, ocean: true, river_lake: false, season: false };
+        const capLabels = [
+          caps.sky ? '天空' : null,
+          caps.ocean ? '海水' : null,
+          caps.river_lake ? '河湖' : null,
+          caps.season ? '四季' : null,
+        ].filter(Boolean).join(' · ') || '基础';
         return `
         <tr>
           <td><strong>${esc(s.title)}</strong><div class="mono">${esc(s.id)}</div></td>
           <td>${esc(creator)}</td>
-          <td>${contentBadge}</td>
+          <td>${contentBadge}<div style="font-size:0.72rem;color:var(--muted);margin-top:3px;">能力：${esc(capLabels)}</div></td>
           <td><span class="badge ${s.status === 'published' ? 'ok' : 'warn'}">${esc(s.status)}</span></td>
           <td>${typeBadge}</td>
           <td>rev ${s.current_revision}</td>
           <td>
+            <button class="btn sm sec" onclick="openEditSceneCaps('${esc(s.id)}')">编辑能力</button>
             <button class="btn sm sec" onclick="startRenameScene('${esc(s.id)}', '${esc(s.title)}')">Rename</button>
             <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
             <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
@@ -2096,6 +2118,48 @@
           ? `（已自动解绑 ${unboundCount} 个原地块）`
           : '';
         toast(`已将「${sceneTitle}」Rez 到 ${regionName}${parcelId ? ' / ' + parcelId : ''}${unboundNote}`);
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    let editingCapsSceneId = '';
+
+    function openEditSceneCaps(sceneId) {
+      const s = (state.scenes || []).find(x => x.id === sceneId);
+      if (!s) return;
+      editingCapsSceneId = sceneId;
+      const caps = s.capabilities || { sky: true, ocean: true, river_lake: false, season: false };
+      document.getElementById('editCapsTitle').textContent = `编辑场景能力：${s.title}`;
+      document.getElementById('editCapSky').checked = Boolean(caps.sky);
+      document.getElementById('editCapOcean').checked = Boolean(caps.ocean);
+      document.getElementById('editCapRiverLake').checked = Boolean(caps.river_lake);
+      document.getElementById('editCapSeason').checked = Boolean(caps.season);
+      const modal = document.getElementById('editCapsModal');
+      if (modal) {
+        modal.style.display = 'block';
+        modal.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    async function saveSceneCapabilities() {
+      if (!editingCapsSceneId) return;
+      const body = {
+        sky: Boolean(document.getElementById('editCapSky')?.checked),
+        ocean: Boolean(document.getElementById('editCapOcean')?.checked),
+        river_lake: Boolean(document.getElementById('editCapRiverLake')?.checked),
+        season: Boolean(document.getElementById('editCapSeason')?.checked),
+      };
+      try {
+        await api(`/api/v1/inrealm/owner/scenes/${encodeURIComponent(editingCapsSceneId)}/capabilities`, {
+          method: 'PATCH',
+          headers: authHeaders(),
+          body: JSON.stringify(body),
+        });
+        document.getElementById('editCapsModal').style.display = 'none';
+        editingCapsSceneId = '';
+        toast('场景能力已保存');
         await refreshAll();
       } catch (e) {
         toast(e.message);
