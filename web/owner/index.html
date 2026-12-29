@@ -278,6 +278,44 @@
         <button class="btn" style="margin-top:10px;" onclick="composeFormalScene()">创建并发布正式场景</button>
       </div>
 
+      <div class="card" style="margin-bottom:16px;border-color:rgba(56,189,248,0.45);">
+        <h2>导入场景打包文件生成场景（.inrealmscene / .inrealm / .zip）</h2>
+        <p class="subtitle" style="margin:0 0 10px;">
+          支持直接上传 <code>.inrealmscene</code>、<code>.inrealm</code> 或包含 <code>manifest.json</code>、<code>terrain/heightmap.png</code>、<code>terrain/splatmap.png</code>、<code>water/water.json</code> 与 <code>models/*.glb</code> 的 <code>.zip</code> 打包文件（如 <code>wolfgangsee_512_inrealm_bundle.zip</code>），自动去重入库并生成可一键 Rez 的场景。
+        </p>
+        <div class="grid-3">
+          <div>
+            <label>选择场景打包文件（.inrealmscene / .inrealm / .zip）</label>
+            <input id="bundleZipFile" type="file" accept=".inrealmscene,.inrealm,.zip" />
+          </div>
+          <div>
+            <label>场景名称（可选，留空自动读取 manifest.json）</label>
+            <input id="bundleSceneTitle" placeholder="例如：Lake Wolfgangsee 512m" />
+          </div>
+          <div>
+            <label>可见性</label>
+            <select id="bundleSceneVis">
+              <option value="public">公开（Public Scene）</option>
+              <option value="unlisted">未公开（Unlisted）</option>
+              <option value="private">私有（Private）</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+          <span style="font-size:0.82rem;color:var(--muted);">场景能力：</span>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapSky" type="checkbox" checked style="width:auto;margin:0;" /><span>天空</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapOcean" type="checkbox" style="width:auto;margin:0;" /><span>海水</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapRiverLake" type="checkbox" checked style="width:auto;margin:0;" /><span>溪水 / 湖水</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapSeason" type="checkbox" checked style="width:auto;margin:0;" /><span>四季切换</span></label>
+          <span style="color:var(--border);">|</span>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleAutoPublish" type="checkbox" checked style="width:auto;margin:0;" /><span>导入后立即发布</span></label>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <button id="bundleImportBtn" class="btn" type="button" onclick="importSceneBundleZip()">导入打包文件并生成场景</button>
+          <span id="bundleImportStatus" class="subtitle" style="margin:0;"></span>
+        </div>
+      </div>
+
       <div id="editCapsModal" class="card" style="display:none;margin-bottom:16px;border-color:#38bdf8;">
         <h2 id="editCapsTitle" style="margin-top:0;">编辑场景能力（控制 Viewer 显示哪些设置项）</h2>
         <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:10px 0 14px;">
@@ -510,7 +548,7 @@
         <div class="card">
           <h2>导入 .inrealm 场景包</h2>
           <label>选择 .inrealm 或 .zip 文件</label>
-          <input id="importPackFile" type="file" accept=".inrealm,.zip" />
+          <input id="importPackFile" type="file" accept=".inrealmscene,.inrealm,.zip" />
           <button class="btn" onclick="importInrealmPack()">导入为新草稿场景</button>
         </div>
       </div>
@@ -2384,6 +2422,50 @@
       fi.value = '';
       toast(`Imported "${out.scene.title}" (${out.imported_assets} assets)`);
       await refreshAll();
+    }
+
+    async function importSceneBundleZip() {
+      const fi = document.getElementById('bundleZipFile');
+      const statusEl = document.getElementById('bundleImportStatus');
+      const btn = document.getElementById('bundleImportBtn');
+      if (!fi || !fi.files.length) return toast('请选择要导入的 .zip 场景打包文件');
+      const title = (document.getElementById('bundleSceneTitle')?.value || '').trim();
+      const visibility = document.getElementById('bundleSceneVis')?.value || 'public';
+      const publish = Boolean(document.getElementById('bundleAutoPublish')?.checked ?? true);
+      const capabilities = {
+        sky: Boolean(document.getElementById('bundleCapSky')?.checked ?? true),
+        ocean: Boolean(document.getElementById('bundleCapOcean')?.checked),
+        river_lake: Boolean(document.getElementById('bundleCapRiverLake')?.checked ?? true),
+        season: Boolean(document.getElementById('bundleCapSeason')?.checked ?? true),
+      };
+      const fd = new FormData();
+      fd.append('file', fi.files[0]);
+      if (title) fd.append('title', title);
+      fd.append('visibility', visibility);
+      fd.append('publish', publish ? 'true' : 'false');
+      fd.append('capabilities_json', JSON.stringify(capabilities));
+
+      if (btn) btn.disabled = true;
+      if (statusEl) statusEl.textContent = '正在解压校验并入库资产，请稍候...';
+      try {
+        const out = await api('/api/v1/packs/import-bundle', {
+          method: 'POST',
+          headers: authHeaders(false),
+          body: fd,
+        });
+        fi.value = '';
+        if (document.getElementById('bundleSceneTitle')) document.getElementById('bundleSceneTitle').value = '';
+        const modelCount = out?.revision?.manifest?.content?.models?.length || 0;
+        const msg = `已导入「${out.scene.title}」(${out.imported_assets} 个去重资产，${modelCount} 个摆放实例，状态：${out.scene.status})`;
+        if (statusEl) statusEl.textContent = msg;
+        toast(msg);
+        await refreshAll();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `导入失败：${err.message || err}`;
+        throw err;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function createGateway() {
