@@ -1829,6 +1829,8 @@
               <button class="btn sm sec" onclick="startRenameScene('${esc(s.id)}', '${esc(s.title)}')">Rename</button>
               <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
               <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
+              <button class="btn sm sec" onclick="exportSceneZip('${esc(s.id)}', '${esc(s.title)}', ${s.current_revision})">导出 ZIP</button>
+              <button class="btn sm sec" onclick="startReplaceSceneZip('${esc(s.id)}', '${esc(s.title)}')">替换 ZIP</button>
               <button class="btn sm sec" onclick="previewScene('${esc(s.id)}', ${s.current_revision})">预览</button>
               <button class="btn sm danger" onclick="deleteScene('${esc(s.id)}')">删除</button>
             </div>
@@ -2291,6 +2293,68 @@
     function openInImago(imagoSceneId) {
       if (!imagoSceneId) return;
       window.open(`https://inrealm.cc/?world=inrealm:${encodeURIComponent(imagoSceneId)}`, '_blank', 'noopener');
+    }
+
+    async function exportSceneZip(sceneId, title, rev) {
+      try {
+        toast(`正在打包导出「${title}」为 ZIP，请稍候…`);
+        const url = `${baseUrl()}/api/v1/inrealm/owner/scenes/${encodeURIComponent(sceneId)}/export-zip?revision_number=${encodeURIComponent(rev || 1)}`;
+        const resp = await fetch(url, { headers: authHeaders(false) });
+        if (!resp.ok) {
+          let msg = `导出失败 (HTTP ${resp.status})`;
+          try {
+            const j = await resp.json();
+            if (j && j.detail) msg = j.detail;
+          } catch (_) {}
+          throw new Error(msg);
+        }
+        const blob = await resp.blob();
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        const safeName = (title || sceneId).replace(/[\\/:*?"<>|]+/g, '_');
+        a.download = `${safeName}-rev${rev || 1}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 30000);
+        toast(`已导出「${title}」ZIP（${(blob.size / 1024 / 1024).toFixed(2)} MB）`);
+      } catch (e) {
+        toast(e.message || '导出 ZIP 失败');
+      }
+    }
+
+    function startReplaceSceneZip(sceneId, title) {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.zip,.inrealm,.inrealmscene';
+      input.onchange = async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (!confirm(`确定使用「${file.name}」原位替换场景「${title}」吗？\n\n原场景 ID、地块绑定和 Imago 关联都会保留，版本号自动 +1。`)) {
+          return;
+        }
+        try {
+          toast(`正在上传并原位替换「${title}」（${(file.size / 1024 / 1024).toFixed(2)} MB）…`);
+          const form = new FormData();
+          form.append('file', file, file.name);
+          const url = `${baseUrl()}/api/v1/inrealm/owner/scenes/${encodeURIComponent(sceneId)}/replace-zip`;
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: authHeaders(false),
+            body: form,
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            throw new Error(data.detail || `替换失败 (HTTP ${resp.status})`);
+          }
+          toast(`替换成功！「${title}」已更新至 rev ${data.new_revision}（${data.asset_count} 个资产，${data.model_count} 个模型实例）`);
+          await refreshAll();
+        } catch (e) {
+          toast(e.message || '替换 ZIP 失败');
+        }
+      };
+      input.click();
     }
 
     async function cloneSceneToImago(sceneId, title) {
