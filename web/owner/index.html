@@ -25,8 +25,8 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: var(--bg); color: var(--text); display: flex; min-height: 100vh; font-size: 14px; }
     aside {
-      width: 240px; background: var(--panel); border-right: 1px solid var(--border);
-      display: flex; flex-direction: column; padding: 18px 12px; flex-shrink: 0;
+      width: 204px; background: var(--panel); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 16px 10px; flex-shrink: 0;
     }
     .brand { font-size: 1.15rem; font-weight: 700; padding: 0 10px 16px; border-bottom: 1px solid var(--border); margin-bottom: 14px; color: #93c5fd; }
     .brand span { display: block; font-size: 0.75rem; font-weight: 400; color: var(--muted); margin-top: 2px; }
@@ -39,7 +39,7 @@
     .auth-box { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); }
     .auth-box label { display: block; font-size: 0.75rem; color: var(--muted); margin: 8px 0 4px; }
     .auth-box input { width: 100%; padding: 6px 8px; font-size: 0.82rem; }
-    main { flex: 1; padding: 24px 28px; overflow-y: auto; max-width: 1320px; }
+    main { flex: 1; min-width: 0; width: 100%; padding: 20px 24px; overflow-y: auto; max-width: none; }
     header.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
     h1 { font-size: 1.4rem; }
     .subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
@@ -65,7 +65,10 @@
     button.btn.sec { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
     button.btn.sec:hover { border-color: #475569; }
     button.btn.danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
-    button.btn.sm { padding: 4px 9px; font-size: 0.78rem; margin-top: 0; }
+    button.btn.sm { padding: 4px 9px; font-size: 0.78rem; margin-top: 0; white-space: nowrap; }
+    .action-btns { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
+    .action-btns button.btn { margin-right: 0; }
+    @media (max-width: 1180px) { .action-btns { flex-wrap: wrap; } }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
@@ -349,6 +352,17 @@
         </div>
       </div>
 
+      <div id="imagoSyncModal" class="card" style="display:none;margin-bottom:16px;border-color:#a855f7;">
+        <h2 id="imagoSyncTitle" style="margin-top:0;">Viewer ↔ Imago Web 双向同步设置</h2>
+        <div id="imagoSyncMeta" style="font-size:0.86rem;color:var(--muted);margin-bottom:12px;line-height:1.6;"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <button class="btn" style="background:#7c3aed;" onclick="runImagoSync('viewer_to_web')">从 Viewer 同步到 Web ➔</button>
+          <button class="btn" style="background:#0284c7;" onclick="runImagoSync('web_to_viewer')">⬅ 从 Web 同步到 Viewer</button>
+          <button id="imagoSyncOpenBtn" class="btn sec" onclick="openLinkedImagoFromModal()">打开 Imago Web ↗</button>
+          <button class="btn sec" onclick="document.getElementById('imagoSyncModal').style.display='none'">关闭</button>
+        </div>
+      </div>
+
       <div id="safeDeleteModal" class="card" style="display:none;margin-bottom:16px;border-color:#f59e0b;">
         <h2 id="safeDeleteTitle" style="margin-top:0;">安全删除场景</h2>
         <p id="safeDeleteInfo" class="subtitle" style="margin-bottom:10px;"></p>
@@ -374,9 +388,10 @@
       <div class="card" style="margin-bottom:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
           <h2 style="margin:0;">场景与预设列表（点「Rez Scene」一键换绑）</h2>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button id="sceneTabPublic" class="btn sm" onclick="setSceneListFilter('public')">公用场景 (0)</button>
             <button id="sceneTabPrivate" class="btn sm sec" onclick="setSceneListFilter('private')">我的预设 / 私人预设 (0)</button>
+            <button id="sceneTabImago" class="btn sm sec" onclick="setSceneListFilter('imago')">Imago 独立场景 (0)</button>
             <button id="sceneTabAll" class="btn sm sec" onclick="setSceneListFilter('all')">全部 (0)</button>
           </div>
         </div>
@@ -1738,10 +1753,12 @@
 
     function renderScenesTable() {
       const allScenes = state.scenes || [];
-      const pubScenes = allScenes.filter(s => s.visibility === 'public');
-      const privScenes = allScenes.filter(s => s.visibility !== 'public');
+      const pubScenes = allScenes.filter(s => s.visibility === 'public' && !s.imago_standalone);
+      const privScenes = allScenes.filter(s => s.visibility !== 'public' && !s.imago_standalone);
+      const imagoScenes = allScenes.filter(s => Boolean(s.imago_standalone));
       const tPub = document.getElementById('sceneTabPublic');
       const tPriv = document.getElementById('sceneTabPrivate');
+      const tImago = document.getElementById('sceneTabImago');
       const tAll = document.getElementById('sceneTabAll');
       if (tPub) {
         tPub.textContent = `公用场景 (${pubScenes.length})`;
@@ -1751,11 +1768,19 @@
         tPriv.textContent = `我的预设 / 私人预设 (${privScenes.length})`;
         tPriv.className = `btn sm ${sceneListFilter === 'private' ? '' : 'sec'}`;
       }
+      if (tImago) {
+        tImago.textContent = `Imago 独立场景 (${imagoScenes.length})`;
+        tImago.className = `btn sm ${sceneListFilter === 'imago' ? '' : 'sec'}`;
+      }
       if (tAll) {
         tAll.textContent = `全部 (${allScenes.length})`;
         tAll.className = `btn sm ${sceneListFilter === 'all' ? '' : 'sec'}`;
       }
-      const list = sceneListFilter === 'public' ? pubScenes : (sceneListFilter === 'private' ? privScenes : allScenes);
+      const list = sceneListFilter === 'public'
+        ? pubScenes
+        : (sceneListFilter === 'private'
+          ? privScenes
+          : (sceneListFilter === 'imago' ? imagoScenes : allScenes));
       const tbody = document.getElementById('scenesTableBody');
       if (!tbody) return;
       tbody.innerHTML = list.map(s => {
@@ -1764,9 +1789,11 @@
         const contentBadge = mc > 0
           ? `<span class="badge ok">${esc(gt)} · ${mc} 个 GLB</span>`
           : `<span class="badge warn">${esc(gt)} · 0 个 GLB（空）</span>`;
-        const typeBadge = s.visibility === 'public'
-          ? '<span class="badge ok">公用场景</span>'
-          : '<span class="badge warn">我的预设</span>';
+        const typeBadge = s.imago_standalone
+          ? '<span class="badge info">Imago 独立</span>'
+          : (s.visibility === 'public'
+            ? '<span class="badge ok">公用场景</span>'
+            : '<span class="badge warn">我的预设</span>');
         const creator = s.creator_name || '管理员';
         const caps = s.capabilities || { sky: true, ocean: true, lake: false, river: false, river_lake: false, season: false, wind: false, foliage_scale: false };
         const capLabels = [
@@ -1778,6 +1805,15 @@
           caps.wind ? '风力' : null,
           caps.foliage_scale ? '植物缩放' : null,
         ].filter(Boolean).join(' · ') || '基础';
+        const linkedImagoId = s.imago_standalone ? s.id : (s.linked_imago_scene_id || '');
+        const hasSyncPair = Boolean((!s.imago_standalone && s.linked_imago_scene_id) || (s.imago_standalone && s.source_viewer_scene_id));
+        const imagoActionBtns = s.imago_standalone
+          ? `<button class="btn sm" style="background:#7c3aed;" onclick="openInImago('${esc(s.id)}')">打开 Imago ↗</button>`
+            + (hasSyncPair ? `<button class="btn sm sec" onclick="openImagoSyncModal('${esc(s.id)}')">双向同步</button>` : '')
+          : (linkedImagoId
+            ? `<button class="btn sm" style="background:#7c3aed;" onclick="openImagoSyncModal('${esc(s.id)}')">同步 Imago</button>`
+              + `<button class="btn sm sec" onclick="openInImago('${esc(linkedImagoId)}')">打开 Imago ↗</button>`
+            : `<button class="btn sm" style="background:#7c3aed;" onclick="cloneSceneToImago('${esc(s.id)}', '${esc(s.title)}')">创建到 Imago</button>`);
         return `
         <tr>
           <td><strong>${esc(s.title)}</strong><div class="mono">${esc(s.id)}</div></td>
@@ -1787,16 +1823,19 @@
           <td>${typeBadge}</td>
           <td>rev ${s.current_revision}</td>
           <td>
-            <button class="btn sm sec" onclick="openEditSceneCaps('${esc(s.id)}')">编辑能力</button>
-            <button class="btn sm sec" onclick="startRenameScene('${esc(s.id)}', '${esc(s.title)}')">Rename</button>
-            <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
-            <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
-            <button class="btn sm sec" onclick="previewScene('${esc(s.id)}', ${s.current_revision})">预览</button>
-            <button class="btn sm danger" onclick="deleteScene('${esc(s.id)}')">删除</button>
+            <div class="action-btns">
+              ${imagoActionBtns}
+              <button class="btn sm sec" onclick="openEditSceneCaps('${esc(s.id)}')">编辑能力</button>
+              <button class="btn sm sec" onclick="startRenameScene('${esc(s.id)}', '${esc(s.title)}')">Rename</button>
+              <button class="btn sm sec" onclick="duplicateScene('${esc(s.id)}')">Duplicate</button>
+              <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
+              <button class="btn sm sec" onclick="previewScene('${esc(s.id)}', ${s.current_revision})">预览</button>
+              <button class="btn sm danger" onclick="deleteScene('${esc(s.id)}')">删除</button>
+            </div>
           </td>
         </tr>
       `;
-      }).join('') || `<tr><td colspan="7" class="mono">${sceneListFilter === 'private' ? '暂无用户保存的私人预设。' : '暂无场景。'}</td></tr>`;
+      }).join('') || `<tr><td colspan="7" class="mono">${sceneListFilter === 'private' ? '暂无用户保存的私人预设。' : (sceneListFilter === 'imago' ? '暂无 Imago 独立场景，可在任意场景行点击「创建到 Imago」。' : '暂无场景。')}</td></tr>`;
     }
 
     function renderAll() {
@@ -2240,6 +2279,80 @@
         document.getElementById('editCapsModal').style.display = 'none';
         editingCapsSceneId = '';
         toast('场景能力已保存');
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    let syncingImagoSceneId = '';
+    let syncingImagoWebId = '';
+
+    function openInImago(imagoSceneId) {
+      if (!imagoSceneId) return;
+      window.open(`https://inrealm.cc/?world=inrealm:${encodeURIComponent(imagoSceneId)}`, '_blank', 'noopener');
+    }
+
+    async function cloneSceneToImago(sceneId, title) {
+      if (!confirm(`确定为「${title}」在 Imago (inrealm.cc) 创建一份独立场景副本吗？\n创建后两边可独立修改，并随时通过「同步 Imago」双向同步。`)) {
+        return;
+      }
+      try {
+        const res = await api(`/api/v1/inrealm/owner/scenes/${encodeURIComponent(sceneId)}/clone-to-imago`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+        toast(res.already_exists
+          ? `该场景已有 Imago 独立副本：${res.imago_scene_id}`
+          : `已创建 Imago 独立场景「${res.title}」（已复用 ${res.copied_assets || 0} 个 GLB 资产）`);
+        await refreshAll();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    function openImagoSyncModal(sceneId) {
+      const s = (state.scenes || []).find(x => x.id === sceneId);
+      if (!s) return;
+      const isImago = Boolean(s.imago_standalone);
+      const viewerScene = isImago
+        ? (state.scenes || []).find(x => x.id === s.source_viewer_scene_id)
+        : s;
+      const imagoScene = isImago
+        ? s
+        : (state.scenes || []).find(x => x.id === s.linked_imago_scene_id);
+      syncingImagoSceneId = sceneId;
+      syncingImagoWebId = imagoScene ? imagoScene.id : '';
+      const metaEl = document.getElementById('imagoSyncMeta');
+      if (metaEl) {
+        metaEl.innerHTML =
+          `<div><strong>Viewer 场景：</strong>${esc(viewerScene ? viewerScene.title : '(未找到)')} <span class="mono">${esc(viewerScene ? viewerScene.id : '-')}</span> · rev ${viewerScene ? viewerScene.current_revision : '-'} · ${viewerScene ? (viewerScene.model_count || 0) : 0} 个 GLB</div>` +
+          `<div><strong>Imago Web 独立场景：</strong>${esc(imagoScene ? imagoScene.title : '(未找到)')} <span class="mono">${esc(imagoScene ? imagoScene.id : '-')}</span> · rev ${imagoScene ? imagoScene.current_revision : '-'} · ${imagoScene ? (imagoScene.model_count || 0) : 0} 个 GLB</div>`;
+      }
+      const modal = document.getElementById('imagoSyncModal');
+      if (modal) {
+        modal.style.display = 'block';
+        modal.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function openLinkedImagoFromModal() {
+      if (syncingImagoWebId) openInImago(syncingImagoWebId);
+    }
+
+    async function runImagoSync(direction) {
+      if (!syncingImagoSceneId) return;
+      const label = direction === 'viewer_to_web' ? '从 Viewer 同步覆盖到 Imago Web' : '从 Imago Web 同步覆盖到 Viewer';
+      if (!confirm(`确认执行「${label}」吗？\n目标场景将生成新版本（rev + 1），资产与配置将与源场景一致。`)) {
+        return;
+      }
+      try {
+        const res = await api(`/api/v1/inrealm/owner/scenes/${encodeURIComponent(syncingImagoSceneId)}/sync-imago`, {
+          method: 'POST',
+          body: JSON.stringify({ direction }),
+        });
+        toast(`同步成功（${label}），目标已更新至 rev ${res.new_revision}`);
+        document.getElementById('imagoSyncModal').style.display = 'none';
         await refreshAll();
       } catch (e) {
         toast(e.message);
