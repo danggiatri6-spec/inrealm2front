@@ -262,7 +262,8 @@
           <span style="font-size:0.82rem;color:var(--muted);">场景能力（控制 Viewer 显示哪些设置项）：</span>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capSky" type="checkbox" checked style="width:auto;margin:0;" /><span>天空</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capOcean" type="checkbox" style="width:auto;margin:0;" /><span>海水</span></label>
-          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capRiverLake" type="checkbox" style="width:auto;margin:0;" /><span>溪水 / 湖水</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capLake" type="checkbox" style="width:auto;margin:0;" /><span>湖水</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capRiver" type="checkbox" style="width:auto;margin:0;" /><span>溪水</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capSeason" type="checkbox" style="width:auto;margin:0;" /><span>四季切换</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capWind" type="checkbox" style="width:auto;margin:0;" /><span>风力（植物摇摆）</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capFoliageScale" type="checkbox" style="width:auto;margin:0;" /><span>植物缩放</span></label>
@@ -307,7 +308,8 @@
           <span style="font-size:0.82rem;color:var(--muted);">场景能力：</span>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapSky" type="checkbox" checked style="width:auto;margin:0;" /><span>天空</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapOcean" type="checkbox" style="width:auto;margin:0;" /><span>海水</span></label>
-          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapRiverLake" type="checkbox" checked style="width:auto;margin:0;" /><span>溪水 / 湖水</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapLake" type="checkbox" checked style="width:auto;margin:0;" /><span>湖水</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapRiver" type="checkbox" style="width:auto;margin:0;" /><span>溪水</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapSeason" type="checkbox" checked style="width:auto;margin:0;" /><span>四季切换</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapWind" type="checkbox" checked style="width:auto;margin:0;" /><span>风力（植物摇摆）</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapFoliageScale" type="checkbox" checked style="width:auto;margin:0;" /><span>植物缩放</span></label>
@@ -325,7 +327,8 @@
         <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:10px 0 14px;">
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapSky" type="checkbox" checked style="width:auto;margin:0;" /><span>天空（Sky）</span></label>
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapOcean" type="checkbox" style="width:auto;margin:0;" /><span>海水（Ocean）</span></label>
-          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapRiverLake" type="checkbox" style="width:auto;margin:0;" /><span>溪水 / 湖水（River &amp; Lake）</span></label>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapLake" type="checkbox" style="width:auto;margin:0;" /><span>湖水（Lake）</span></label>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapRiver" type="checkbox" style="width:auto;margin:0;" /><span>溪水（River）</span></label>
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapSeason" type="checkbox" style="width:auto;margin:0;" /><span>四季切换（Season）</span></label>
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapWind" type="checkbox" style="width:auto;margin:0;" /><span>风力摇摆（Wind）</span></label>
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapFoliageScale" type="checkbox" style="width:auto;margin:0;" /><span>植物缩放（Plant Scale）</span></label>
@@ -1765,11 +1768,12 @@
           ? '<span class="badge ok">公用场景</span>'
           : '<span class="badge warn">我的预设</span>';
         const creator = s.creator_name || '管理员';
-        const caps = s.capabilities || { sky: true, ocean: true, river_lake: false, season: false, wind: false, foliage_scale: false };
+        const caps = s.capabilities || { sky: true, ocean: true, lake: false, river: false, river_lake: false, season: false, wind: false, foliage_scale: false };
         const capLabels = [
           caps.sky ? '天空' : null,
           caps.ocean ? '海水' : null,
-          caps.river_lake ? '河湖' : null,
+          (caps.lake || (caps.river_lake && !caps.river)) ? '湖水' : null,
+          caps.river ? '溪水' : null,
           caps.season ? '四季' : null,
           caps.wind ? '风力' : null,
           caps.foliage_scale ? '植物缩放' : null,
@@ -2055,7 +2059,9 @@
       const capabilities = {
         sky: Boolean(document.getElementById('capSky')?.checked ?? true),
         ocean: Boolean(document.getElementById('capOcean')?.checked),
-        river_lake: Boolean(document.getElementById('capRiverLake')?.checked),
+        lake: Boolean(document.getElementById('capLake')?.checked),
+        river: Boolean(document.getElementById('capRiver')?.checked),
+        river_lake: Boolean(document.getElementById('capLake')?.checked || document.getElementById('capRiver')?.checked),
         season: Boolean(document.getElementById('capSeason')?.checked),
         wind: Boolean(document.getElementById('capWind')?.checked),
         foliage_scale: Boolean(document.getElementById('capFoliageScale')?.checked),
@@ -2188,11 +2194,12 @@
       const s = (state.scenes || []).find(x => x.id === sceneId);
       if (!s) return;
       editingCapsSceneId = sceneId;
-      const caps = s.capabilities || { sky: true, ocean: true, river_lake: false, season: false };
+      const caps = s.capabilities || { sky: true, ocean: true, lake: false, river: false, river_lake: false, season: false };
       document.getElementById('editCapsTitle').textContent = `编辑场景能力：${s.title}`;
       document.getElementById('editCapSky').checked = Boolean(caps.sky);
       document.getElementById('editCapOcean').checked = Boolean(caps.ocean);
-      document.getElementById('editCapRiverLake').checked = Boolean(caps.river_lake);
+      document.getElementById('editCapLake').checked = Boolean(caps.lake || (caps.river_lake && !caps.river));
+      document.getElementById('editCapRiver').checked = Boolean(caps.river);
       document.getElementById('editCapSeason').checked = Boolean(caps.season);
       document.getElementById('editCapWind').checked = Boolean(caps.wind);
       document.getElementById('editCapFoliageScale').checked = Boolean(caps.foliage_scale);
@@ -2215,7 +2222,9 @@
       const body = {
         sky: Boolean(document.getElementById('editCapSky')?.checked),
         ocean: Boolean(document.getElementById('editCapOcean')?.checked),
-        river_lake: Boolean(document.getElementById('editCapRiverLake')?.checked),
+        lake: Boolean(document.getElementById('editCapLake')?.checked),
+        river: Boolean(document.getElementById('editCapRiver')?.checked),
+        river_lake: Boolean(document.getElementById('editCapLake')?.checked || document.getElementById('editCapRiver')?.checked),
         season: Boolean(document.getElementById('editCapSeason')?.checked),
         wind: Boolean(document.getElementById('editCapWind')?.checked),
         foliage_scale: Boolean(document.getElementById('editCapFoliageScale')?.checked),
@@ -2468,7 +2477,9 @@
       const capabilities = {
         sky: Boolean(document.getElementById('bundleCapSky')?.checked ?? true),
         ocean: Boolean(document.getElementById('bundleCapOcean')?.checked),
-        river_lake: Boolean(document.getElementById('bundleCapRiverLake')?.checked ?? true),
+        lake: Boolean(document.getElementById('bundleCapLake')?.checked ?? true),
+        river: Boolean(document.getElementById('bundleCapRiver')?.checked ?? false),
+        river_lake: Boolean((document.getElementById('bundleCapLake')?.checked ?? true) || (document.getElementById('bundleCapRiver')?.checked ?? false)),
         season: Boolean(document.getElementById('bundleCapSeason')?.checked ?? true),
         wind: Boolean(document.getElementById('bundleCapWind')?.checked ?? true),
         foliage_scale: Boolean(document.getElementById('bundleCapFoliageScale')?.checked ?? true),
