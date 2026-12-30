@@ -41,6 +41,7 @@
     }
   }
   </script>
+  <link rel="stylesheet" href="/css/plant-pack-panel.css" />
   <script src="/config.js"></script>
 </head>
 <body>
@@ -55,6 +56,8 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { createPlantPackPanel } from '/js/plantPackPanel.mjs';
+    import { applyPlantInstances } from '/js/plantPackThreeRenderer.mjs';
 
     const hudText = document.getElementById('hudText');
     const resetBtn = document.getElementById('resetBtn');
@@ -369,6 +372,59 @@
       const warnSuffix = failedModels > 0 ? ` · ${failedModels} model(s) skipped` : '';
       hudText.innerHTML = `<strong>${escapeHtml(data.title || data.scene_id)}</strong><span class="sub">rev ${data.revision_number} · orbit / pan / zoom · press R to reset${warnSuffix}</span>`;
       resetBtn.style.display = 'inline-block';
+
+      // Mount collapsible Plant Pack panel (auto-detects scene bounds & renders InstancedMesh plants live)
+      const plantPackBase = (window.INREALM_CONFIG && window.INREALM_CONFIG.plantPackBaseUrl) || '/plant-pack/';
+      createPlantPackPanel({
+        container: document.body,
+        baseUrl: plantPackBase,
+        collapsed: true,
+        getPlacementContext: () => {
+          const box = new THREE.Box3();
+          scene.traverse((obj) => {
+            if (obj.isMesh && !obj.userData?.isInRealmPlantPack) {
+              box.expandByObject(obj);
+            }
+          });
+          const hasBounds = !box.isEmpty() && Number.isFinite(box.min.x);
+          const cx = hasBounds ? (box.min.x + box.max.x) * 0.5 : 0;
+          const cz = hasBounds ? (box.min.z + box.max.z) * 0.5 : 0;
+          const groundY = hasBounds ? box.min.y : 0;
+          const span = hasBounds ? Math.max(32, Math.min(128, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) + 24)) : 48;
+          const half = span * 0.5;
+          const grid = 33;
+          const hm = new Float32Array(grid * grid).fill(groundY);
+          const houseHalfX = hasBounds ? Math.min(10, Math.max(4, (box.max.x - box.min.x) * 0.3)) : 5;
+          const houseHalfZ = hasBounds ? Math.min(10, Math.max(4, (box.max.z - box.min.z) * 0.3)) : 4;
+          return {
+            terrainConfig: {
+              heightmap: hm,
+              width: grid,
+              height: grid,
+              worldSize: span,
+              worldOrigin: [cx - half, cz - half],
+              minHeight: groundY,
+              maxHeight: groundY + 1,
+              waterLevel: groundY - 10,
+            },
+            parcelBounds: { minX: cx - half, maxX: cx + half, minZ: cz - half, maxZ: cz + half },
+            houseBBox: {
+              minX: cx - houseHalfX,
+              maxX: cx + houseHalfX,
+              minZ: cz - houseHalfZ,
+              maxZ: cz + houseHalfZ,
+              frontDir: [0, 1],
+            },
+          };
+        },
+        onInstancesChanged: async (instances) => {
+          try {
+            await applyPlantInstances(scene, instances);
+          } catch (err) {
+            console.warn('Plant pack render failed:', err);
+          }
+        },
+      });
     } catch (e) {
       console.error(e);
       fail(e.message || String(e));

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>InRealm 植物礼物包 · 模块三联调 Demo</title>
+    <link rel="stylesheet" href="./css/plant-pack-panel.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0b0f16;
+        color: #e8eef6;
+        font: 13px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      #viewport {
+        position: fixed;
+        inset: 0;
+      }
+      #viewport canvas {
+        display: block;
+      }
+      #hud {
+        position: fixed;
+        left: 16px;
+        top: 16px;
+        z-index: 800;
+        max-width: 360px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: rgba(12, 17, 25, 0.66);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        -webkit-backdrop-filter: blur(14px);
+        backdrop-filter: blur(14px);
+        font-size: 12px;
+        color: #b6c2d2;
+        pointer-events: none;
+      }
+      #hud b {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 13px;
+        color: #5ee08a;
+      }
+      #hud code {
+        color: #e8eef6;
+        background: rgba(255, 255, 255, 0.08);
+        padding: 0 4px;
+        border-radius: 4px;
+      }
+    </style>
+    <!-- Three.js importmap：宿主已有 three 时，把下面两行换成你们的本地/打包路径即可 -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="viewport"></div>
+    <div id="hud">
+      <b>🌿 InRealm 植物礼物包 · 模块三联调 Demo</b>
+      右侧面板：勾选植物 / 一键生态预设 → 「一键布置」自动布点到 Parcel，避开房屋与前门视廊。<br />
+      默认从 <code>/plant-pack/</code> 加载目录（可用 URL 参数 <code>?pack=https://你的域名/plant-pack/</code> 覆盖）。
+    </div>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { createPlantPackPanel } from './js/plantPackPanel.mjs';
+      import { applyPlantInstances, disposePlantInstances, configurePlantPackRenderer } from './js/plantPackThreeRenderer.mjs';
+
+      const params = new URLSearchParams(location.search);
+      const PACK_BASE = params.get('pack') || '/plant-pack/';
+
+      /* ---------------- 与布点引擎共享的地形参数（真实项目里来自 heightmap.png / water.json） ---------------- */
+      const WORLD_SIZE = 64;
+      const GRID = 129; // 高度图像素尺寸（129×129）
+      const MIN_H = 0;
+      const MAX_H = 12;
+      const WATER_LEVEL = 2.3;
+      const PARCEL = { minX: 4, maxX: 44, minZ: 4, maxZ: 44 };
+      const HOUSE = { minX: 16, maxX: 28, minZ: 16, maxZ: 26, frontDir: [0, -1] };
+
+      function terrainHeight(x, z) {
+        let h = 3 + 0.8 * Math.sin(x * 0.2) + 0.6 * Math.cos(z * 0.17);
+        // 左前方一处浅水塘（低于水位 → 布点引擎会自动避让）
+        const dx = x - 12;
+        const dz = z - 12;
+        h -= 2.4 * Math.exp(-(dx * dx + dz * dz) / (2 * 4.5 * 4.5));
+        return Math.max(0.2, h);
+      }
+
+      // 生成灰度高度图（Float32→ 归一化 [0,1]），与 getPlacementContext 返回给面板的是同一份数据
+      const heightData = new Float32Array(GRID * GRID);
+      for (let j = 0; j < GRID; j++) {
+        for (let i = 0; i < GRID; i++) {
+          const x = (i / (GRID - 1)) * WORLD_SIZE;
+          const z = (j / (GRID - 1)) * WORLD_SIZE;
+          heightData[j * GRID + i] = (terrainHeight(x, z) - MIN_H) / (MAX_H - MIN_H);
+        }
+      }
+
+      /* ---------------- Three 场景 ---------------- */
+      const viewport = document.getElementById('viewport');
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      viewport.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0c141f);
+      scene.fog = new THREE.Fog(0x0c141f, 70, 150);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 500);
+      camera.position.set(58, 46, 64);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(24, 3, 24);
+      controls.enableDamping = true;
+      controls.maxPolarAngle = Math.PI * 0.48;
+      controls.update();
+
+      scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x1c2a1a, 0.9));
+      const sun = new THREE.DirectionalLight(0xffe9c4, 2.1);
+      sun.position.set(38, 52, 18);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.camera.left = -45;
+      sun.shadow.camera.right = 45;
+      sun.shadow.camera.top = 45;
+      sun.shadow.camera.bottom = -45;
+      sun.shadow.camera.far = 160;
+      scene.add(sun);
+
+      // 地面：与高度图同源采样，方便肉眼核对植物是否贴合地表
+      const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, GRID - 1, GRID - 1);
+      groundGeo.rotateX(-Math.PI / 2);
+      const posAttr = groundGeo.attributes.position;
+      for (let k = 0; k < posAttr.count; k++) {
+        const x = posAttr.getX(k) + WORLD_SIZE / 2;
+        const z = posAttr.getZ(k) + WORLD_SIZE / 2;
+        posAttr.setY(k, terrainHeight(x, z));
+      }
+      groundGeo.computeVertexNormals();
+      const ground = new THREE.Mesh(
+        groundGeo,
+        new THREE.MeshStandardMaterial({ color: 0x3f5a3c, roughness: 0.95, metalness: 0.0 }),
+      );
+      ground.position.set(WORLD_SIZE / 2, 0, WORLD_SIZE / 2);
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // 水面
+      const water = new THREE.Mesh(
+        new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
+        new THREE.MeshStandardMaterial({ color: 0x1f6fa8, transparent: true, opacity: 0.72, roughness: 0.15 }),
+      );
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(WORLD_SIZE / 2, WATER_LEVEL, WORLD_SIZE / 2);
+      scene.add(water);
+
+      // 房屋示意体块 + 前门朝向箭头
+      const houseW = HOUSE.maxX - HOUSE.minX;
+      const houseD = HOUSE.maxZ - HOUSE.minZ;
+      const houseH = 6;
+      const house = new THREE.Mesh(
+        new THREE.BoxGeometry(houseW, houseH, houseD),
+        new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.8 }),
+      );
+      house.position.set((HOUSE.minX + HOUSE.maxX) / 2, terrainHeight((HOUSE.minX + HOUSE.maxX) / 2, (HOUSE.minZ + HOUSE.maxZ) / 2) + houseH / 2, (HOUSE.minZ + HOUSE.maxZ) / 2);
+      house.castShadow = true;
+      house.receiveShadow = true;
+      scene.add(house);
+      const doorArrow = new THREE.ArrowHelper(
+        new THREE.Vector3(HOUSE.frontDir[0], 0, HOUSE.frontDir[1]),
+        new THREE.Vector3((HOUSE.minX + HOUSE.maxX) / 2, house.position.y - houseH / 2 + 0.4, HOUSE.minZ),
+        8,
+        0x5ee08a,
+        2.2,
+        1.2,
+      );
+      scene.add(doorArrow);
+
+      // Parcel 边界框
+      const parcelBox = new THREE.Box3(
+        new THREE.Vector3(PARCEL.minX, 0, PARCEL.minZ),
+        new THREE.Vector3(PARCEL.maxX, 12, PARCEL.maxZ),
+      );
+      scene.add(new THREE.Box3Helper(parcelBox, 0x5ee08a));
+
+      /* ---------------- 面板 + 渲染器对接 ---------------- */
+      configurePlantPackRenderer({ three: THREE }); // GLTFLoader 走 importmap 的 'three/addons/...'
+
+      const panel = createPlantPackPanel({
+        container: document.body,
+        baseUrl: PACK_BASE,
+        downloadManifest: true,
+        getPlacementContext: () => ({
+          heightData,
+          width: GRID,
+          height: GRID,
+          worldSize: WORLD_SIZE,
+          worldOrigin: [0, 0],
+          minHeight: MIN_H,
+          maxHeight: MAX_H,
+          waterLevel: WATER_LEVEL,
+          splatmap: null,
+          parcelBounds: PARCEL,
+          houseBBox: HOUSE,
+        }),
+        onInstancesChanged: (instances) => applyPlantInstances(scene, instances),
+        onExportManifest: (manifest) => {
+          console.log('[demo] manifest 已导出：', manifest.content.models.length, '条模型实例', manifest);
+        },
+      });
+
+      // 调试句柄（控制台可直接 panel.place() / panel.reroll()，或 __plantDispose() 释放资源）
+      window.__plantPanel = panel;
+      window.__plantDispose = () => disposePlantInstances(scene);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      renderer.setAnimationLoop(() => {
+        controls.update();
+        renderer.render(scene, camera);
+      });
+    </script>
+  </body>
+</html>

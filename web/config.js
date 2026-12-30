@@ -50,10 +50,14 @@
 
   const apiBaseUrl = (raw && toBareOrigin(raw)) || defaultApi;
   const imagoApiBaseUrl = toBareOrigin(window.INREALM_CONFIG && window.INREALM_CONFIG.imagoApiBaseUrl) || "https://api.inrealm.cc";
+  const plantPackBaseUrl = (
+    (window.INREALM_CONFIG && typeof window.INREALM_CONFIG.plantPackBaseUrl === "string" && window.INREALM_CONFIG.plantPackBaseUrl.trim()) ||
+    "/plant-pack/"
+  );
 
   window.INREALM_CONFIG = Object.assign(
     {},
     window.INREALM_CONFIG || {},
-    { apiBaseUrl: apiBaseUrl, imagoApiBaseUrl: imagoApiBaseUrl }
+    { apiBaseUrl: apiBaseUrl, imagoApiBaseUrl: imagoApiBaseUrl, plantPackBaseUrl: plantPackBaseUrl }
   );
 })();

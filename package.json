@@ -1,0 +1,33 @@
+{
+  "name": "inrealm2-frontend",
+  "version": "1.0.0",
+  "description": "Read-only WebGL Scene Viewer for InRealm2 Scene Pack v1 compositions (360-degree equirectangular environment + static glTF 2.0 models).",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "example": "examples",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danggiatri6-spec/inrealm2front.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/danggiatri6-spec/inrealm2front/issues"
+  },
+  "homepage": "https://github.com/danggiatri6-spec/inrealm2front#readme",
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6"
+  }
+}

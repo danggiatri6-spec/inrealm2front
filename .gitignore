@@ -4,3 +4,6 @@ __pycache__/
 .env
 .env.*
 *.log
+
+node_modules/
+.cache/
