@@ -1850,6 +1850,7 @@
           <td>rev ${s.current_revision}</td>
           <td>
             <div class="action-btns">
+              ${s.status !== 'published' ? `<button class="btn sm" style="background:#16a34a;color:#fff;" onclick="publishDraftScene('${esc(s.id)}', '${esc(s.title)}')">发布 (Publish)</button>` : ''}
               ${imagoActionBtns}
               <button class="btn sm sec" onclick="openEditSceneCaps('${esc(s.id)}')">编辑能力</button>
               <button class="btn sm sec" onclick="startRenameScene('${esc(s.id)}', '${esc(s.title)}')">Rename</button>
@@ -2211,6 +2212,20 @@
       });
       toast('Scene updated');
       await refreshAll();
+    }
+
+    async function publishDraftScene(sceneId, sceneTitle) {
+      try {
+        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+          method: 'PATCH',
+          headers: authHeaders(true),
+          body: JSON.stringify({ status: 'published' }),
+        });
+        toast(`已发布场景：${sceneTitle || sceneId}`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message || '发布失败');
+      }
     }
 
     async function duplicateScene(sceneId) {
