@@ -462,14 +462,12 @@ async function processPlant(spec, io) {
     }
   }
 
-  // 4. Compress textures to embedded WebP (<=1024px; auto-step to 512px if GLB exceeds 1.2MB)
-  doc.createExtension(EXTTextureWebP).setRequired(false);
+  // 4. Compress textures to universal glTF 2.0 PNG/JPEG (omit targetFormat to keep PNG alpha / JPEG opaque; 100% compatible with Web + Viewer stb_image!)
   await doc.transform(
     textureCompress({
       encoder: sharp,
-      targetFormat: "webp",
       resize: [1024, 1024],
-      quality: 78,
+      quality: 80,
     }),
     prune()
   );
@@ -486,9 +484,8 @@ async function processPlant(spec, io) {
     await doc.transform(
       textureCompress({
         encoder: sharp,
-        targetFormat: "webp",
         resize: [512, 512],
-        quality: 72,
+        quality: 75,
       }),
       prune()
     );
