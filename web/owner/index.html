@@ -385,6 +385,30 @@
         </div>
       </div>
 
+      <div class="card" style="margin-bottom:16px;border-color:rgba(94,224,138,0.28);background:linear-gradient(135deg,rgba(16,32,26,0.72),rgba(15,23,42,0.72));">
+        <h2 style="margin:0 0 8px;">InRealm 场景分级定价与权限规则</h2>
+        <div class="grid-3" style="gap:10px;font-size:0.84rem;line-height:1.55;">
+          <div style="padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+            <div style="font-weight:700;color:#5ee08a;margin-bottom:4px;">Free · 免费版（L$0）</div>
+            <div>• <b>Private Scene（植物包）</b>：每名 AV 免费 1 个 Parcel，支持 <code>Change Parcel</code>，可与公共 Scene 同时叠加 Rez</div>
+            <div>• <b>访客可见</b>：看到 Private/Public Scene 的访客人数无限制</div>
+            <div>• <b>15 分钟免费试用</b>：同时包含 <b>Basic</b> 与 <b>Full</b> 全部公共场景</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(56,189,248,0.28);">
+            <div style="font-weight:700;color:#38bdf8;margin-bottom:4px;">Basic Scene · L$25 / 周 / 地块</div>
+            <div>• 8 个公共基础底图（Ocean / Grass / Slopes / Snow / Stream / Desert / Autumn / Forest）</div>
+            <div>• 仅包含水、陆地与天空，不含其他景观资源</div>
+            <div>• 付费解锁云端保存环境设定，支持叠加 Private 植物包</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(251,191,36,0.28);">
+            <div style="font-weight:700;color:#fbbf24;margin-bottom:4px;">Full Scene · L$65 / 周 / 地块</div>
+            <div>• 全部完整精品大场景（Bali Island、Wolfgang Lake 等）+ 全部 Basic Scene</div>
+            <div>• 付费解锁云端保存完整环境设定（天空/四季/天气/海水/滤镜）</div>
+            <div>• 支持叠加 Private 植物包与多地块扩展</div>
+          </div>
+        </div>
+      </div>
+
       <div class="card" style="margin-bottom:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
           <h2 style="margin:0;">场景与预设列表（点「Rez Scene」一键换绑）</h2>
@@ -853,14 +877,16 @@
     <section id="page-scene-users" class="page">
       <div class="card">
         <h2>Scene 用户与 L$/周 自动扣费（数据库管理）</h2>
-        <p class="subtitle">设置每个场景的每周价格（L$/周/Scene）、用户同时开启的 Scene 数量和已付余额（L$），系统按「单价 × 并发数」每周自动扣费。</p>
+        <p class="subtitle">
+          计费标准：<b>Basic Scene = L$25/周/地块</b>（仅水/陆地/天空） · <b>Full Scene = L$65/周/地块</b>（完整大场景） · <b>15 分钟免费试用包含 Basic 与 Full</b> · <b>Private Scene（植物包）免费</b>（每名 AV 限 1 个地块，支持 Change Parcel，访客可见无限制）。
+        </p>
         <div class="grid-3">
           <div>
             <label>SL Avatar 名称</label>
             <input id="sceneUserAvatarInput" placeholder="例如：fashiona" />
           </div>
           <div>
-            <label>单价（L$/周/Scene）</label>
+            <label>单价（L$/周/Scene） <button type="button" class="btn sm sec" style="padding:1px 6px;font-size:0.72rem;margin-left:4px;" onclick="document.getElementById('sceneUserPriceInput').value=25">Basic 25</button> <button type="button" class="btn sm sec" style="padding:1px 6px;font-size:0.72rem;" onclick="document.getElementById('sceneUserPriceInput').value=65">Full 65</button></label>
             <input id="sceneUserPriceInput" type="number" min="0" value="65" />
           </div>
           <div>
