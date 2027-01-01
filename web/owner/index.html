@@ -2090,22 +2090,20 @@
     }
 
     async function startRenameScene(sceneId, currentTitle) {
-      const titleInput = document.getElementById('composeSceneTitle');
-      if (titleInput) {
-        const val = titleInput.value.trim();
-        if (val && val !== currentTitle) {
-          await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
-            method: 'PATCH',
-            headers: authHeaders(),
-            body: JSON.stringify({ title: val }),
-          });
-          toast(`已重命名为 ${val}`);
-          await refreshAll();
-          return;
-        }
-        titleInput.value = currentTitle;
-        titleInput.focus();
-        toast('请在上方「正式场景名称」输入新名字后再点一次 Rename');
+      const next = prompt('请输入新的场景名称：', currentTitle || '');
+      if (next === null) return;
+      const val = next.trim();
+      if (!val || val === currentTitle) return;
+      try {
+        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+          method: 'PATCH',
+          headers: authHeaders(true),
+          body: JSON.stringify({ title: val }),
+        });
+        toast(`已重命名为：${val}`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message || '重命名失败');
       }
     }
 
