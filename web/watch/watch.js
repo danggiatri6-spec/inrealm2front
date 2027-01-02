@@ -123,6 +123,7 @@ let reconnectDelay = 500;
 let terminal = false;
 let remoteDescriptionReady = false;
 let pendingCandidates = [];
+let disconnectedTimer = null;
 let controlAllowed = false;
 let controlSeq = 0;
 let moveTimer = null;
@@ -375,6 +376,8 @@ function shutdownRealtime() {
   heartbeatTimer = null;
   clearTimeout(reconnectTimer);
   reconnectTimer = null;
+  clearTimeout(disconnectedTimer);
+  disconnectedTimer = null;
   if (typeof viewportTimer !== "undefined") {
     clearTimeout(viewportTimer);
     viewportTimer = null;
@@ -574,11 +577,29 @@ async function ensurePeer() {
   peer.onconnectionstatechange = () => {
     if (!peer) return;
     if (peer.connectionState === "connected") {
+      clearTimeout(disconnectedTimer);
+      disconnectedTimer = null;
       reconnectDelay = 500;
       setStatus("Live", "live");
-    } else if (["failed", "disconnected"].includes(peer.connectionState)) {
+    } else if (peer.connectionState === "disconnected") {
       setStatus("Reconnecting…");
       setWaiting("The media connection was interrupted. Waiting for the publisher…");
+      if (!disconnectedTimer) {
+        disconnectedTimer = setTimeout(() => {
+          disconnectedTimer = null;
+          if (peer && peer.connectionState === "disconnected") {
+            resetPeer();
+            scheduleReconnect();
+          }
+        }, 4000);
+      }
+    } else if (peer.connectionState === "failed") {
+      clearTimeout(disconnectedTimer);
+      disconnectedTimer = null;
+      setStatus("Reconnecting…");
+      setWaiting("Connection failed. Reconnecting automatically…");
+      resetPeer();
+      scheduleReconnect();
     }
   };
   return peer;
