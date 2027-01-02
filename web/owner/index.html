@@ -424,6 +424,7 @@
             <button id="sceneTabPublic" class="btn sm" onclick="setSceneListFilter('public')">公用场景 (0)</button>
             <button id="sceneTabBasic" class="btn sm sec" onclick="setSceneListFilter('basic')">基础场景 Basic (0)</button>
             <button id="sceneTabPrivate" class="btn sm sec" onclick="setSceneListFilter('private')">我的预设 / 私人预设 (0)</button>
+            <button class="btn sm danger" onclick="cleanupPrivateScenesKeepMarisa()">清理私人场景（仅留 Marisa 1 个）</button>
             <button id="sceneTabImago" class="btn sm sec" onclick="setSceneListFilter('imago')">Imago 独立场景 (0)</button>
             <button id="sceneTabAll" class="btn sm sec" onclick="setSceneListFilter('all')">全部 (0)</button>
           </div>
@@ -3697,6 +3698,22 @@
         await loadPrivateAssets(true);
       } catch (e) {
         toast('更新状态失败：' + e.message);
+      }
+    }
+
+    async function cleanupPrivateScenesKeepMarisa() {
+      if (!confirm('确定清空所有多余的 Private Scene，只保留 marisa feila 最新的 1 个吗？')) return;
+      try {
+        const res = await api('/api/v1/inrealm/owner/private-scenes/cleanup', {
+          method: 'POST',
+          headers: authHeaders(true),
+          body: JSON.stringify({ keep_avatar_name: 'marisa feila', keep_count: 1 }),
+        });
+        const keptTitle = (res.kept && res.kept[0]) ? res.kept[0].title : '无';
+        toast(`已清理 ${res.removed_count || 0} 个私人场景，保留 ${res.kept_count || 0} 个（${keptTitle}）`);
+        if (typeof refreshAll === 'function') await refreshAll();
+      } catch (e) {
+        toast('清理失败：' + e.message);
       }
     }
 
