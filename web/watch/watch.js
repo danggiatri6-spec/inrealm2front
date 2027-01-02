@@ -136,7 +136,6 @@ let freezeFrame = null;
 let viewportTimer = null;
 let activePickObjectId = "";
 let activeChatTarget = null; // null = Nearby, or { id, name }
-let forcedOrientation = null; // null = auto, "landscape" | "portrait"
 
 function send(type, payload = {}) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return false;
@@ -1063,12 +1062,40 @@ if (chatInput) {
   });
 }
 
+async function lockPortraitOrientation() {
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === "function") {
+      try {
+        await screen.orientation.lock("portrait-primary");
+      } catch {
+        await screen.orientation.lock("portrait");
+      }
+    }
+  } catch {
+    // Some browsers (e.g. iOS Safari / desktop) do not allow orientation locking.
+  }
+}
+
+function unlockOrientation() {
+  try {
+    if (screen.orientation && typeof screen.orientation.unlock === "function") {
+      screen.orientation.unlock();
+    }
+  } catch {}
+}
+
 if (fullscreenToggleButton) fullscreenToggleButton.addEventListener("click", async () => {
   try {
     if (!document.fullscreenElement) {
-      await document.documentElement.requestFullscreen();
+      try {
+        await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+      } catch {
+        await document.documentElement.requestFullscreen();
+      }
+      await lockPortraitOrientation();
       fullscreenToggleButton.textContent = "退出全屏";
     } else {
+      unlockOrientation();
       await document.exitFullscreen();
       fullscreenToggleButton.textContent = "全屏";
     }
@@ -1077,8 +1104,14 @@ if (fullscreenToggleButton) fullscreenToggleButton.addEventListener("click", asy
   }
 });
 document.addEventListener("fullscreenchange", () => {
+  const isFs = Boolean(document.fullscreenElement);
+  if (isFs) {
+    lockPortraitOrientation();
+  } else {
+    unlockOrientation();
+  }
   if (fullscreenToggleButton) {
-    fullscreenToggleButton.textContent = document.fullscreenElement ? "退出全屏" : "全屏";
+    fullscreenToggleButton.textContent = isFs ? "退出全屏" : "全屏";
   }
   scheduleViewportUpdate();
 });
