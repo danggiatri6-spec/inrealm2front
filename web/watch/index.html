@@ -202,6 +202,17 @@
       .stick { width:44px; height:44px; margin:-22px; }
       .touch-actions button { width:54px; height:54px; font-size:12px; }
     }
+    .portrait-only-guard {
+      display:none; position:fixed; inset:0; z-index:999;
+      background:#05070b; color:#f8fafc;
+      align-items:center; justify-content:center; flex-direction:column;
+      gap:10px; text-align:center; padding:24px;
+    }
+    .portrait-only-guard strong { font-size:18px; }
+    .portrait-only-guard p { margin:0; font-size:14px; color:#94a3b8; }
+    @media (orientation: landscape) and (pointer: coarse) and (max-height: 560px) {
+      .portrait-only-guard { display:flex; }
+    }
   </style>
   <script src="../config.js"></script>
 </head>
@@ -284,6 +295,10 @@
       <span class="muted">Private live session</span>
     </footer>
   </main>
+  <div class="portrait-only-guard" aria-live="polite">
+    <strong>请将手机竖屏观看</strong>
+    <p>当前版本仅支持竖屏模式</p>
+  </div>
   <script type="module" src="./watch.js"></script>
 </body>
 </html>
