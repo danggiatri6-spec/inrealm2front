@@ -270,6 +270,8 @@
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capSeason" type="checkbox" style="width:auto;margin:0;" /><span>四季切换</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capWind" type="checkbox" style="width:auto;margin:0;" /><span>风力（植物摇摆）</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capFoliageScale" type="checkbox" style="width:auto;margin:0;" /><span>植物缩放</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capWeatherRain" type="checkbox" checked style="width:auto;margin:0;" /><span>下雨/雷雨</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="capWeatherSnow" type="checkbox" checked style="width:auto;margin:0;" /><span>下雪</span></label>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
           <label style="margin:0;">选择已导入的 GLB 资产</label>
@@ -316,6 +318,8 @@
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapSeason" type="checkbox" checked style="width:auto;margin:0;" /><span>四季切换</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapWind" type="checkbox" checked style="width:auto;margin:0;" /><span>风力（植物摇摆）</span></label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapFoliageScale" type="checkbox" checked style="width:auto;margin:0;" /><span>植物缩放</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapWeatherRain" type="checkbox" checked style="width:auto;margin:0;" /><span>下雨/雷雨</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleCapWeatherSnow" type="checkbox" checked style="width:auto;margin:0;" /><span>下雪</span></label>
           <span style="color:var(--border);">|</span>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input id="bundleAutoPublish" type="checkbox" checked style="width:auto;margin:0;" /><span>导入后立即发布</span></label>
         </div>
@@ -335,6 +339,8 @@
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapSeason" type="checkbox" style="width:auto;margin:0;" /><span>四季切换（Season）</span></label>
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapWind" type="checkbox" style="width:auto;margin:0;" /><span>风力摇摆（Wind）</span></label>
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapFoliageScale" type="checkbox" style="width:auto;margin:0;" /><span>植物缩放（Plant Scale）</span></label>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapWeatherRain" type="checkbox" checked style="width:auto;margin:0;" /><span>下雨 / 雷雨（Rain）</span></label>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input id="editCapWeatherSnow" type="checkbox" checked style="width:auto;margin:0;" /><span>下雪（Snow）</span></label>
         </div>
         <div class="grid-2" style="gap:12px;margin-bottom:14px;">
           <div>
@@ -1830,6 +1836,8 @@
           caps.season ? '四季' : null,
           caps.wind ? '风力' : null,
           caps.foliage_scale ? '植物缩放' : null,
+          caps.weather_rain === false ? '无雨' : null,
+          caps.weather_snow === false ? '无雪' : null,
         ].filter(Boolean).join(' · ') || '基础';
         const linkedImagoId = s.imago_standalone ? s.id : (s.linked_imago_scene_id || '');
         const hasSyncPair = Boolean((!s.imago_standalone && s.linked_imago_scene_id) || (s.imago_standalone && s.source_viewer_scene_id));
@@ -2132,6 +2140,8 @@
         season: Boolean(document.getElementById('capSeason')?.checked),
         wind: Boolean(document.getElementById('capWind')?.checked),
         foliage_scale: Boolean(document.getElementById('capFoliageScale')?.checked),
+        weather_rain: Boolean(document.getElementById('capWeatherRain')?.checked ?? true),
+        weather_snow: Boolean(document.getElementById('capWeatherSnow')?.checked ?? true),
       };
       const res = await api('/api/v1/inrealm/owner/scenes/compose', {
         method: 'POST',
@@ -2298,6 +2308,8 @@
       document.getElementById('editCapSeason').checked = Boolean(caps.season);
       document.getElementById('editCapWind').checked = Boolean(caps.wind);
       document.getElementById('editCapFoliageScale').checked = Boolean(caps.foliage_scale);
+      document.getElementById('editCapWeatherRain').checked = caps.weather_rain !== false;
+      document.getElementById('editCapWeatherSnow').checked = caps.weather_snow !== false;
       const envSet = (s.manifest && s.manifest.env_settings) || {};
       const fScale = Number(envSet.foliage_scale ?? 1.0);
       const gWind = Number(envSet.glb_wind ?? 0.6);
@@ -2323,6 +2335,8 @@
         season: Boolean(document.getElementById('editCapSeason')?.checked),
         wind: Boolean(document.getElementById('editCapWind')?.checked),
         foliage_scale: Boolean(document.getElementById('editCapFoliageScale')?.checked),
+        weather_rain: Boolean(document.getElementById('editCapWeatherRain')?.checked ?? true),
+        weather_snow: Boolean(document.getElementById('editCapWeatherSnow')?.checked ?? true),
         env_foliage_scale: Number(document.getElementById('editEnvFoliageScale')?.value ?? 1.0),
         env_glb_wind: Number(document.getElementById('editEnvGlbWind')?.value ?? 0.6),
       };
@@ -2714,6 +2728,8 @@
         season: Boolean(document.getElementById('bundleCapSeason')?.checked ?? true),
         wind: Boolean(document.getElementById('bundleCapWind')?.checked ?? true),
         foliage_scale: Boolean(document.getElementById('bundleCapFoliageScale')?.checked ?? true),
+        weather_rain: Boolean(document.getElementById('bundleCapWeatherRain')?.checked ?? true),
+        weather_snow: Boolean(document.getElementById('bundleCapWeatherSnow')?.checked ?? true),
       };
       const fd = new FormData();
       fd.append('file', fi.files[0]);
