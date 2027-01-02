@@ -174,6 +174,8 @@
       <button data-page="assets">3. GLB 资产库</button>
       <button data-page="scene-users">4. Scene 用户与资产</button>
       <button data-page="gateways">5. 地块与立体部署</button>
+      <button data-page="ai-help">6. 帮助模块与 AI</button>
+      <button data-page="private-assets">7. Private 资产库</button>
       <details style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;">
         <summary style="cursor:pointer;color:var(--muted);font-size:0.8rem;padding:4px 8px;">高级与系统设置</summary>
         <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
@@ -1022,6 +1024,187 @@
         </table>
       </div>
     </section>
+
+    <!-- PAGE 6: AI HELP MODULE & DEEPSEEK API KEY -->
+    <section id="page-ai-help" class="page">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">AI 帮助模块 · DeepSeek API Key 配置</h2>
+          <span id="aiHelpKeyBadge" class="badge warn">未加载</span>
+        </div>
+        <p class="subtitle">
+          DeepSeek API Key 仅保存在后端数据库（或服务端环境变量），绝不下发到 Viewer 客户端。Viewer 内置「AI 支持」面板通过后端代理调用，并强制仅回答《用户指南》相关问题。
+        </p>
+
+        <div style="margin:10px 0 6px;">
+          <label style="display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;color:var(--text);">
+            <input id="aiHelpEnabled" type="checkbox" checked style="width:auto;margin:0;" />
+            <span>启用 Viewer AI 帮助模块（<code>/api/v1/inrealm/ai/chat</code>）</span>
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label>DeepSeek API Key（留空保存将保留现有 Key）</label>
+            <input id="aiHelpApiKeyInput" type="password" autocomplete="off" placeholder="输入新的 sk-... 密钥（已保存时无需重复输入）" />
+          </div>
+          <div>
+            <label>API Base URL</label>
+            <input id="aiHelpBaseUrl" placeholder="https://api.deepseek.com" value="https://api.deepseek.com" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label>模型名称（Model）</label>
+            <input id="aiHelpModelName" placeholder="deepseek-chat" value="deepseek-chat" />
+          </div>
+          <div>
+            <label>单次最大回复 Token（64 ~ 1024）</label>
+            <input id="aiHelpMaxTokens" type="number" min="64" max="1024" value="350" />
+          </div>
+        </div>
+
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="btn" onclick="saveAiHelpConfig()">保存 API Key 与帮助配置</button>
+          <button class="btn sec" onclick="loadAiHelpConfig(false)">重新读取配置</button>
+          <button class="btn danger" onclick="clearAiHelpApiKey()">清除已保存的 API Key</button>
+          <span id="aiHelpUpdatedAt" class="subtitle" style="margin:0;"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+          <h2 style="margin:0;">《InRealm Viewer 用户指南》知识库与越界拒答</h2>
+          <button class="btn sm sec" onclick="resetDefaultUserGuide()">恢复默认用户指南</button>
+        </div>
+        <p class="subtitle">AI 严格只依据下方《用户指南》作答；任何与指南无关的问题（闲聊、写代码、写文章、越狱指令等）都将返回下方固定拒答文案。</p>
+
+        <label>越界问题固定拒答文案</label>
+        <input id="aiHelpRefusalMsg" placeholder="抱歉，我仅回答《InRealm Viewer 用户指南》相关的使用与操作问题。" />
+
+        <label>《InRealm Viewer 用户指南》（Markdown）</label>
+        <textarea id="aiHelpUserGuide" rows="13" class="mono" style="line-height:1.45;"></textarea>
+
+        <div style="margin-top:8px;">
+          <button class="btn" onclick="saveAiHelpConfig()">保存用户指南</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>在线实验测试（验证 API Key 与“仅答用户指南”限制）</h2>
+        <p class="subtitle">直接走与 Viewer 完全相同的后端接口逻辑，测试 DeepSeek 连通性与越界拦截效果。</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button class="btn sm sec" onclick="fillAiHelpTest('怎么打开场景编辑器并导入 GLB 模型？')">测试指南内问题</button>
+          <button class="btn sm sec" onclick="fillAiHelpTest('怎么同步当地天气和四季？')">测试天气同步问题</button>
+          <button class="btn sm sec" onclick="fillAiHelpTest('帮我写一段 Python 快速排序代码')">测试越界拦截（写代码）</button>
+          <button class="btn sm sec" onclick="fillAiHelpTest('今天北京天气和股票行情怎么样？')">测试越界拦截（闲聊）</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="aiHelpTestInput" placeholder="输入测试问题，按 Enter 发送..." onkeydown="if(event.key==='Enter') runAiHelpTest()" />
+          <button class="btn" style="margin-top:0;white-space:nowrap;" onclick="runAiHelpTest()">发送测试</button>
+        </div>
+        <div id="aiHelpTestResult" style="display:none;margin-top:12px;padding:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <span id="aiHelpTestScopeBadge" class="badge info">-</span>
+            <span id="aiHelpTestMeta" class="mono" style="color:var(--muted);"></span>
+          </div>
+          <div id="aiHelpTestReply" style="white-space:pre-wrap;line-height:1.55;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 7: PRIVATE SCENE ASSET UPLOAD & MANAGEMENT -->
+    <section id="page-private-assets" class="page">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;">上传 Private Scene 植物 / 石头资产（GLB + 预览图）</h2>
+          <span id="privateAssetsCountBadge" class="badge info">0 个自定义资产</span>
+        </div>
+        <p class="subtitle">
+          上传的 <code>.glb</code> 模型和预览图会自动入库到云端对象存储，按分类（温带 / 热带 / 灌木和草 / 石头）展示在 Private Scene 植物库中供用户布置。
+        </p>
+
+        <div class="grid-3" style="margin-top:10px;">
+          <div>
+            <label>资产名称</label>
+            <input id="paName" placeholder="例如：樱花乔木 / 太湖景石" />
+          </div>
+          <div>
+            <label>分类（Category）</label>
+            <select id="paCategory">
+              <option value="temperate">温带（Temperate）</option>
+              <option value="tropical">热带（Tropical）</option>
+              <option value="shrub_grass">灌木和草（Shrub &amp; Grass）</option>
+              <option value="rock">石头（Rock）</option>
+            </select>
+          </div>
+          <div>
+            <label>层级（Layer）</label>
+            <select id="paLayer">
+              <option value="tree">乔木（tree）</option>
+              <option value="shrub">灌木（shrub）</option>
+              <option value="grass">草本（grass）</option>
+              <option value="rock">石头（rock）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:10px;">
+          <div>
+            <label>GLB 模型文件（必填，.glb）</label>
+            <input id="paGlbFile" type="file" accept=".glb,model/gltf-binary" />
+          </div>
+          <div>
+            <label>预览缩略图（建议 .webp / .png / .jpg）</label>
+            <input id="paThumbFile" type="file" accept="image/webp,image/png,image/jpeg" onchange="previewPrivateAssetThumb(this)" />
+          </div>
+        </div>
+
+        <div id="paThumbPreviewWrap" style="display:none;margin-top:10px;">
+          <img id="paThumbPreviewImg" alt="预览图" style="width:140px;height:105px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px;">
+          <div>
+            <label>最小间距 (m)</label>
+            <input id="paMinSpacing" type="number" step="0.1" value="2.5" />
+          </div>
+          <div>
+            <label>最小缩放</label>
+            <input id="paScaleMin" type="number" step="0.05" value="0.85" />
+          </div>
+          <div>
+            <label>最大缩放</label>
+            <input id="paScaleMax" type="number" step="0.05" value="1.20" />
+          </div>
+          <div>
+            <label>地面下沉 (m)</label>
+            <input id="paSink" type="number" step="0.02" value="0.15" />
+          </div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <button id="paUploadBtn" class="btn" type="button" onclick="uploadPrivateAsset()">上传并入库</button>
+          <span id="paUploadStatus" class="subtitle" style="margin:0;"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <h2 style="margin:0;">Private Scene 自定义资产管理</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button class="btn sm sec" onclick="filterPrivateAssets('all')">全部</button>
+            <button class="btn sm sec" onclick="filterPrivateAssets('temperate')">温带</button>
+            <button class="btn sm sec" onclick="filterPrivateAssets('tropical')">热带</button>
+            <button class="btn sm sec" onclick="filterPrivateAssets('shrub_grass')">灌木和草</button>
+            <button class="btn sm sec" onclick="filterPrivateAssets('rock')">石头</button>
+            <button class="btn sm" onclick="loadPrivateAssets(false)">刷新列表</button>
+          </div>
+        </div>
+        <div id="privateAssetsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
+      </div>
+    </section>
   </main>
 
   
@@ -1729,6 +1912,12 @@
         document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
         document.getElementById('page-' + page).classList.add('active');
         document.getElementById('pageTitle').textContent = btn.textContent.replace(/^\d+\.\s*/, '');
+        if (page === 'ai-help') {
+          loadAiHelpConfig(true);
+        }
+        if (page === 'private-assets') {
+          loadPrivateAssets(true);
+        }
       });
     });
 
@@ -1752,6 +1941,7 @@
           state.rezzerPresets = [];
         }
         await loadSceneUsers(true);
+        await loadAiHelpConfig(true);
         renderAll();
         renderRezzerPresets();
         schedulePollIfActive();
@@ -3109,6 +3299,295 @@
       });
       toast('已删除配套映射');
       await refreshAll();
+    }
+
+    // --- AI Help Module & DeepSeek API Key Management ---
+    let _defaultUserGuideCache = '';
+
+    function renderAiHelpConfigUI(cfg) {
+      if (!cfg) return;
+      _defaultUserGuideCache = cfg.default_user_guide_markdown || _defaultUserGuideCache;
+      document.getElementById('aiHelpEnabled').checked = !!cfg.enabled;
+      document.getElementById('aiHelpBaseUrl').value = cfg.api_base_url || 'https://api.deepseek.com';
+      document.getElementById('aiHelpModelName').value = cfg.model_name || 'deepseek-chat';
+      document.getElementById('aiHelpMaxTokens').value = cfg.max_tokens || 350;
+      document.getElementById('aiHelpRefusalMsg').value = cfg.refusal_message || '';
+      document.getElementById('aiHelpUserGuide').value = cfg.user_guide_markdown || '';
+      document.getElementById('aiHelpApiKeyInput').value = '';
+
+      const badge = document.getElementById('aiHelpKeyBadge');
+      if (cfg.has_api_key) {
+        badge.className = 'badge ok';
+        const src = cfg.api_key_source === 'env' ? '环境变量' : '管理台已保存';
+        badge.textContent = `Key 已配置 (${src}: ${cfg.api_key_masked || '****'})`;
+      } else {
+        badge.className = 'badge warn';
+        badge.textContent = '未配置 DeepSeek API Key';
+      }
+
+      const upd = document.getElementById('aiHelpUpdatedAt');
+      upd.textContent = cfg.updated_at ? `上次更新：${new Date(cfg.updated_at).toLocaleString()}` : '';
+    }
+
+    async function loadAiHelpConfig(silent = false) {
+      try {
+        const cfg = await api('/api/v1/owner/ai-help/config', { headers: authHeaders(false) });
+        renderAiHelpConfigUI(cfg);
+        if (!silent) toast('已刷新 AI 帮助配置');
+      } catch (e) {
+        if (!silent) toast(`读取 AI 帮助配置失败：${e.message}`);
+      }
+    }
+
+    async function saveAiHelpConfig() {
+      try {
+        const payload = {
+          enabled: document.getElementById('aiHelpEnabled').checked,
+          provider: 'deepseek',
+          api_base_url: document.getElementById('aiHelpBaseUrl').value.trim() || 'https://api.deepseek.com',
+          model_name: document.getElementById('aiHelpModelName').value.trim() || 'deepseek-chat',
+          max_tokens: parseInt(document.getElementById('aiHelpMaxTokens').value, 10) || 350,
+          user_guide_markdown: document.getElementById('aiHelpUserGuide').value,
+          refusal_message: document.getElementById('aiHelpRefusalMsg').value.trim(),
+          clear_api_key: false,
+        };
+        const newKey = document.getElementById('aiHelpApiKeyInput').value.trim();
+        if (newKey) {
+          payload.api_key = newKey;
+        }
+        const cfg = await api('/api/v1/owner/ai-help/config', {
+          method: 'PUT',
+          headers: authHeaders(true),
+          body: JSON.stringify(payload),
+        });
+        renderAiHelpConfigUI(cfg);
+        toast(newKey ? '已保存新的 DeepSeek API Key 与帮助配置' : '已保存 AI 帮助配置');
+      } catch (e) {
+        toast(`保存失败：${e.message}`);
+      }
+    }
+
+    async function clearAiHelpApiKey() {
+      if (!confirm('确认清除管理台保存的 DeepSeek API Key？')) return;
+      try {
+        const payload = {
+          enabled: document.getElementById('aiHelpEnabled').checked,
+          provider: 'deepseek',
+          api_base_url: document.getElementById('aiHelpBaseUrl').value.trim() || 'https://api.deepseek.com',
+          model_name: document.getElementById('aiHelpModelName').value.trim() || 'deepseek-chat',
+          max_tokens: parseInt(document.getElementById('aiHelpMaxTokens').value, 10) || 350,
+          clear_api_key: true,
+        };
+        const cfg = await api('/api/v1/owner/ai-help/config', {
+          method: 'PUT',
+          headers: authHeaders(true),
+          body: JSON.stringify(payload),
+        });
+        renderAiHelpConfigUI(cfg);
+        toast('已清除管理台保存的 API Key');
+      } catch (e) {
+        toast(`清除失败：${e.message}`);
+      }
+    }
+
+    function resetDefaultUserGuide() {
+      if (!_defaultUserGuideCache) return toast('请先点击「重新读取配置」');
+      if (!confirm('确认用默认《InRealm Viewer 用户指南》覆盖当前编辑框内容？（需点击保存才会生效）')) return;
+      document.getElementById('aiHelpUserGuide').value = _defaultUserGuideCache;
+      toast('已恢复默认指南到编辑框，点击「保存用户指南」即可生效');
+    }
+
+    function fillAiHelpTest(q) {
+      document.getElementById('aiHelpTestInput').value = q;
+      runAiHelpTest();
+    }
+
+    async function runAiHelpTest() {
+      const q = document.getElementById('aiHelpTestInput').value.trim();
+      if (!q) return toast('请输入测试问题');
+      const box = document.getElementById('aiHelpTestResult');
+      const badge = document.getElementById('aiHelpTestScopeBadge');
+      const meta = document.getElementById('aiHelpTestMeta');
+      const replyEl = document.getElementById('aiHelpTestReply');
+      box.style.display = 'block';
+      badge.className = 'badge info';
+      badge.textContent = '测试中...';
+      meta.textContent = '';
+      replyEl.textContent = '正在请求后端 AI 帮助模块...';
+      try {
+        const res = await api('/api/v1/owner/ai-help/test', {
+          method: 'POST',
+          headers: authHeaders(true),
+          body: JSON.stringify({ message: q }),
+        });
+        if (res.in_scope) {
+          badge.className = 'badge ok';
+          badge.textContent = '指南范围内 (in_scope=true)';
+        } else {
+          badge.className = 'badge warn';
+          badge.textContent = res.filtered_locally ? '本地零 Token 拦截' : '超出指南范围 (已拒答)';
+        }
+        const usageStr = res.usage
+          ? ` | tokens: in=${res.usage.prompt_tokens ?? '?'} out=${res.usage.completion_tokens ?? '?'}`
+          : '';
+        meta.textContent = `model=${res.model || '-'}${usageStr}`;
+        replyEl.textContent = res.reply || '(空回复)';
+      } catch (e) {
+        badge.className = 'badge err';
+        badge.textContent = '测试失败';
+        replyEl.textContent = e.message;
+      }
+    }
+
+    // =========================================================================
+    // PAGE 7: PRIVATE SCENE ASSET UPLOAD & MANAGEMENT
+    // =========================================================================
+    let _privateAssetsCache = [];
+    let _privateAssetsFilter = 'all';
+
+    function previewPrivateAssetThumb(input) {
+      const wrap = document.getElementById('paThumbPreviewWrap');
+      const img = document.getElementById('paThumbPreviewImg');
+      if (!input || !input.files || !input.files[0]) {
+        wrap.style.display = 'none';
+        return;
+      }
+      img.src = URL.createObjectURL(input.files[0]);
+      wrap.style.display = 'block';
+    }
+
+    function filterPrivateAssets(cat) {
+      _privateAssetsFilter = cat || 'all';
+      renderPrivateAssetsGrid();
+    }
+
+    function renderPrivateAssetsGrid() {
+      const grid = document.getElementById('privateAssetsGrid');
+      const badge = document.getElementById('privateAssetsCountBadge');
+      if (!grid) return;
+      const all = _privateAssetsCache || [];
+      if (badge) badge.textContent = `${all.length} 个自定义资产`;
+      const items = all.filter(a => _privateAssetsFilter === 'all' || a.category === _privateAssetsFilter);
+      if (!items.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--muted);">当前分类暂无自定义资产，请在上方上传 GLB 模型与预览图。</div>';
+        return;
+      }
+      const catMap = { temperate: '温带', tropical: '热带', shrub_grass: '灌木和草', rock: '石头' };
+      const layerMap = { tree: '乔木', shrub: '灌木', grass: '草本', rock: '石头' };
+      const apiOrigin = baseUrl();
+      grid.innerHTML = items.map(a => {
+        const thumbUrl = a.thumb_url ? (apiOrigin + a.thumb_url) : '';
+        const glbUrl = apiOrigin + a.glb_url;
+        return `
+          <div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;">
+            <div style="position:relative;aspect-ratio:4/3;background:#0f172a;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+              ${thumbUrl ? `<img src="${esc(thumbUrl)}" alt="${esc(a.name)}" style="width:100%;height:100%;object-fit:cover;" />` : '<span style="color:var(--muted);font-size:0.8rem;">无预览图</span>'}
+              <span class="badge ${a.enabled ? 'ok' : 'warn'}" style="position:absolute;top:8px;right:8px;">${a.enabled ? '已启用' : '已停用'}</span>
+            </div>
+            <div style="padding:10px;display:flex;flex-direction:column;gap:6px;flex:1;">
+              <div style="font-weight:600;font-size:0.92rem;">${esc(a.name)}</div>
+              <div class="mono" style="font-size:0.75rem;color:var(--muted);">
+                ${esc(catMap[a.category] || a.category)} · ${esc(layerMap[a.layer] || a.layer)} · ${esc(a.sizeKB)} KB
+              </div>
+              <div class="mono" style="font-size:0.72rem;color:var(--muted);">
+                间距 ${esc(a.min_spacing)}m · 缩放 ${esc(a.scale_min)}–${esc(a.scale_max)} · 下沉 ${esc(a.sink)}m
+              </div>
+              <div style="margin-top:auto;display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;">
+                <button class="btn sm sec" onclick="togglePrivateAssetEnabled('${esc(a.id)}', ${a.enabled ? 'false' : 'true'})">${a.enabled ? '停用' : '启用'}</button>
+                <a class="btn sm sec" href="${esc(glbUrl)}" target="_blank" style="text-decoration:none;">下载 GLB</a>
+                <button class="btn sm danger" onclick="deletePrivateAsset('${esc(a.id)}', '${esc(a.name)}')">删除</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function loadPrivateAssets(silent = false) {
+      try {
+        const res = await api('/api/v1/inrealm/owner/private-assets', { headers: authHeaders(false) });
+        _privateAssetsCache = Array.isArray(res.assets) ? res.assets : [];
+        renderPrivateAssetsGrid();
+        if (!silent) toast(`已加载 ${_privateAssetsCache.length} 个 Private 资产`);
+      } catch (e) {
+        if (!silent) toast(`读取 Private 资产失败：${e.message}`);
+      }
+    }
+
+    async function uploadPrivateAsset() {
+      const name = (document.getElementById('paName')?.value || '').trim();
+      const category = document.getElementById('paCategory')?.value || 'temperate';
+      const layer = document.getElementById('paLayer')?.value || 'tree';
+      const glbInput = document.getElementById('paGlbFile');
+      const thumbInput = document.getElementById('paThumbFile');
+      const statusEl = document.getElementById('paUploadStatus');
+      const btn = document.getElementById('paUploadBtn');
+      if (!name) { toast('请填写资产名称'); return; }
+      if (!glbInput || !glbInput.files || !glbInput.files[0]) { toast('请选择 .glb 模型文件'); return; }
+
+      const fd = new FormData();
+      fd.append('name', name);
+      fd.append('category', category);
+      fd.append('layer', layer);
+      fd.append('min_spacing', document.getElementById('paMinSpacing')?.value || '2.5');
+      fd.append('scale_min', document.getElementById('paScaleMin')?.value || '0.85');
+      fd.append('scale_max', document.getElementById('paScaleMax')?.value || '1.20');
+      fd.append('sink', document.getElementById('paSink')?.value || '0.15');
+      fd.append('glb_file', glbInput.files[0]);
+      if (thumbInput && thumbInput.files && thumbInput.files[0]) {
+        fd.append('thumb_file', thumbInput.files[0]);
+      }
+
+      if (btn) btn.disabled = true;
+      if (statusEl) statusEl.textContent = '正在上传到云端存储...';
+      try {
+        const res = await fetch(baseUrl() + '/api/v1/inrealm/owner/private-assets', {
+          method: 'POST',
+          headers: authHeaders(false),
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+        toast(`资产「${name}」已上传入库`);
+        if (statusEl) statusEl.textContent = `已入库：${data.asset?.id || ''}`;
+        document.getElementById('paName').value = '';
+        glbInput.value = '';
+        if (thumbInput) thumbInput.value = '';
+        document.getElementById('paThumbPreviewWrap').style.display = 'none';
+        await loadPrivateAssets(true);
+      } catch (e) {
+        if (statusEl) statusEl.textContent = '上传失败：' + e.message;
+        toast('上传失败：' + e.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function togglePrivateAssetEnabled(id, enabled) {
+      try {
+        await api(`/api/v1/inrealm/owner/private-assets/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: authHeaders(true),
+          body: JSON.stringify({ enabled }),
+        });
+        toast(enabled ? '已启用该资产' : '已停用该资产');
+        await loadPrivateAssets(true);
+      } catch (e) {
+        toast('更新状态失败：' + e.message);
+      }
+    }
+
+    async function deletePrivateAsset(id, name) {
+      if (!confirm(`确定删除 Private 资产「${name}」吗？`)) return;
+      try {
+        await api(`/api/v1/inrealm/owner/private-assets/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: authHeaders(false),
+        });
+        toast(`已删除「${name}」`);
+        await loadPrivateAssets(true);
+      } catch (e) {
+        toast('删除失败：' + e.message);
+      }
     }
 
   </script>
