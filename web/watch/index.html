@@ -179,8 +179,7 @@
       backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
     }
     footer button { white-space:nowrap; padding:7px 11px; font-size:12px; border-color:rgba(255,255,255,.12); background:rgba(30,41,59,.55); }
-    .stream-modes { display:flex; align-items:center; gap:5px; }
-    .stream-modes button[aria-pressed="true"] { border-color:#93c5fd; background:rgba(37,99,235,.72); color:#fff; }
+    .stream-modes { display:none; }
     #chatToggle[aria-pressed="true"] { border-color:#34d399; background:rgba(7,193,96,.72); color:#042f1a; font-weight:700; }
     .muted { display:none; }
 
@@ -282,11 +281,6 @@
     <footer>
       <button id="audio" type="button" disabled>Unmute</button>
       <button id="chatToggle" type="button" aria-pressed="false">Chat</button>
-      <div class="stream-modes" role="group" aria-label="Stream display mode">
-        <button id="videoMode" type="button" aria-pressed="true">Video</button>
-        <button id="voiceMode" type="button" aria-pressed="false" disabled>Voice</button>
-        <button id="textMode" type="button" aria-pressed="false">Text &amp; Voice</button>
-      </div>
       <span class="muted">Private live session</span>
     </footer>
   </main>

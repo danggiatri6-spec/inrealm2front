@@ -191,26 +191,14 @@ function updateModeButtons(mode) {
 }
 
 function setStreamMode(mode) {
-  if (!["video", "voice_only", "text_only"].includes(mode) || mode === currentStreamMode) return;
-  if (mode === "voice_only" && voiceModeButton?.disabled) return;
-  if (mode !== "voice_only") stopMicrophone();
-  if (!send("set_mode", { mode })) return;
-  if (mode === "video") {
-    document.body.classList.remove("wechat-mode");
-    waitForFreshVideoFrame();
-    if (chatPanel) chatPanel.hidden = true;
-    if (chatToggleButton) chatToggleButton.setAttribute("aria-pressed", "false");
-    setStatus("Resuming video…");
-  } else {
-    freezeCurrentFrame();
-    document.body.classList.add("wechat-mode");
-    if (chatPanel) chatPanel.hidden = false;
-    if (chatToggleButton) chatToggleButton.setAttribute("aria-pressed", "true");
-    setStatus(mode === "voice_only" ? "Voice & Text · video paused" : "Text & Voice · video paused");
-    if (mode === "text_only" && chatInput) setTimeout(() => chatInput.focus(), 0);
-  }
-  currentStreamMode = mode;
-  updateModeButtons(mode);
+  if (mode !== "video") return;
+  stopMicrophone();
+  if (currentStreamMode === "video") return;
+  send("set_mode", { mode: "video" });
+  document.body.classList.remove("wechat-mode");
+  waitForFreshVideoFrame();
+  currentStreamMode = "video";
+  updateModeButtons("video");
   updateMicrophoneButton();
 }
 
