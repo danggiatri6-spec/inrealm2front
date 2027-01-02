@@ -1189,9 +1189,32 @@
         </div>
 
         <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <button id="paUploadBtn" class="btn" type="button" onclick="uploadPrivateAsset()">上传并入库</button>
+          <button id="paUploadBtn" class="btn" type="button" onclick="uploadPrivateAsset()">单个上传并入库</button>
           <span id="paUploadStatus" class="subtitle" style="margin:0;"></span>
         </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+          <h3 style="margin:0;font-size:1rem;">批量上传（一次全选多个 .glb + 同名预览图自动配对）</h3>
+          <span id="paBatchCountBadge" class="badge info">待上传 0 项</span>
+        </div>
+        <p class="subtitle" style="margin-bottom:8px;">
+          可一次性多选 <code>.glb</code> 和同名 <code>.png / .webp / .jpg</code>（例如 <code>12_tree_golden_bamboo.glb</code> + <code>12_tree_golden_bamboo.png</code>），自动按文件名配对预览图并识别层级，确认后一键批量入库。
+        </p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+          <input id="paBatchFiles" type="file" multiple accept=".glb,model/gltf-binary,image/webp,image/png,image/jpeg" onchange="handlePrivateAssetBatchSelect(this)" style="max-width:340px;" />
+          <select id="paBatchDefaultCat" onchange="applyBatchDefaultCategory(this.value)" style="width:auto;">
+            <option value="temperate">批量默认分类：温带</option>
+            <option value="tropical">批量默认分类：热带</option>
+            <option value="shrub_grass">批量默认分类：灌木和草</option>
+            <option value="rock">批量默认分类：石头</option>
+          </select>
+          <button id="paBatchUploadBtn" class="btn" type="button" onclick="uploadPrivateAssetBatch()" disabled>批量上传入库</button>
+          <button class="btn sm sec" type="button" onclick="clearPrivateAssetBatch()">清空队列</button>
+        </div>
+        <div id="paBatchProgress" class="subtitle" style="margin:0 0 8px 0;"></div>
+        <div id="paBatchQueue" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
 
       <div class="card">
@@ -3689,6 +3712,197 @@
       } catch (e) {
         toast('删除失败：' + e.message);
       }
+    }
+
+    // Batch upload queue for Private Scene assets (.glb + auto-paired preview images)
+    let _paBatchQueue = [];
+
+    function _stemName(filename) {
+      return String(filename || '').replace(/\.[^.]+$/, '').toLowerCase();
+    }
+
+    function _prettyAssetName(filename) {
+      let s = String(filename || '').replace(/\.[^.]+$/, '');
+      s = s.replace(/^\d+[_\-\s]+/, '');
+      s = s.replace(/^(tree|shrub|bush|grass|flower|rock|stone|boulder|plant)[_\-\s]+/i, '');
+      return s.replace(/[_\-]+/g, ' ').trim() || filename.replace(/\.[^.]+$/, '');
+    }
+
+    function _guessLayerFromName(filename, defaultCat) {
+      const low = String(filename || '').toLowerCase();
+      if (/(rock|stone|boulder|cliff)/.test(low) || defaultCat === 'rock') return 'rock';
+      if (/(grass|fern|moss|flower|dandelion|reed|clover)/.test(low)) return 'grass';
+      if (/(shrub|bush|hedge|calathea|anthurium|bamboo_bush)/.test(low)) return 'shrub';
+      if (defaultCat === 'shrub_grass') return 'shrub';
+      return 'tree';
+    }
+
+    function handlePrivateAssetBatchSelect(input) {
+      const files = Array.from((input && input.files) || []);
+      if (!files.length) return;
+      const defaultCat = document.getElementById('paBatchDefaultCat')?.value || 'temperate';
+      const glbs = [];
+      const imgsByStem = new Map();
+      for (const f of files) {
+        const lower = f.name.toLowerCase();
+        if (lower.endsWith('.glb')) {
+          glbs.push(f);
+        } else if (/\.(webp|png|jpe?g)$/.test(lower)) {
+          imgsByStem.set(_stemName(f.name), f);
+        }
+      }
+      // Attach any newly selected images to existing queued GLBs by stem
+      for (const item of _paBatchQueue) {
+        const matched = imgsByStem.get(_stemName(item.glb.name));
+        if (matched) {
+          item.thumb = matched;
+          item.thumbUrl = URL.createObjectURL(matched);
+        }
+      }
+      // Add new GLBs
+      for (const g of glbs) {
+        const stem = _stemName(g.name);
+        if (_paBatchQueue.some(x => _stemName(x.glb.name) === stem)) continue;
+        const thumb = imgsByStem.get(stem) || null;
+        const layer = _guessLayerFromName(g.name, defaultCat);
+        const category = layer === 'rock' ? 'rock' : ((layer === 'shrub' || layer === 'grass') && defaultCat !== 'tropical' ? 'shrub_grass' : defaultCat);
+        _paBatchQueue.push({
+          id: stem + '_' + Math.random().toString(36).slice(2, 7),
+          glb: g,
+          thumb,
+          thumbUrl: thumb ? URL.createObjectURL(thumb) : '',
+          name: _prettyAssetName(g.name),
+          category,
+          layer,
+          status: 'pending',
+          error: '',
+        });
+      }
+      input.value = '';
+      renderPrivateAssetBatchQueue();
+    }
+
+    function applyBatchDefaultCategory(cat) {
+      for (const item of _paBatchQueue) {
+        if (item.status === 'pending') {
+          item.category = cat;
+          if (cat === 'rock') item.layer = 'rock';
+        }
+      }
+      renderPrivateAssetBatchQueue();
+    }
+
+    function removeBatchQueueItem(idx) {
+      _paBatchQueue.splice(idx, 1);
+      renderPrivateAssetBatchQueue();
+    }
+
+    function clearPrivateAssetBatch() {
+      _paBatchQueue = [];
+      const prog = document.getElementById('paBatchProgress');
+      if (prog) prog.textContent = '';
+      renderPrivateAssetBatchQueue();
+    }
+
+    function renderPrivateAssetBatchQueue() {
+      const box = document.getElementById('paBatchQueue');
+      const badge = document.getElementById('paBatchCountBadge');
+      const btn = document.getElementById('paBatchUploadBtn');
+      if (!box) return;
+      const pending = _paBatchQueue.filter(x => x.status !== 'done').length;
+      if (badge) badge.textContent = `待上传 ${pending} / ${_paBatchQueue.length} 项`;
+      if (btn) {
+        btn.disabled = pending === 0;
+        btn.textContent = pending > 0 ? `批量上传入库 (${pending} 项)` : '批量上传入库';
+      }
+      if (!_paBatchQueue.length) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = _paBatchQueue.map((item, idx) => {
+        const statusHtml = item.status === 'done'
+          ? '<span class="badge ok">已入库</span>'
+          : item.status === 'uploading'
+          ? '<span class="badge info">上传中...</span>'
+          : item.status === 'error'
+          ? `<span class="badge err" title="${esc(item.error)}">失败</span>`
+          : '<span class="badge warn">待上传</span>';
+        return `
+          <div style="display:grid;grid-template-columns:64px 1.2fr 130px 110px 80px 58px;gap:8px;align-items:center;padding:8px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;">
+            <div style="width:64px;height:48px;border-radius:6px;background:#0f172a;overflow:hidden;display:flex;align-items:center;justify-content:center;">
+              ${item.thumbUrl ? `<img src="${esc(item.thumbUrl)}" style="width:100%;height:100%;object-fit:cover;" />` : '<span style="font-size:0.68rem;color:var(--muted);">无图</span>'}
+            </div>
+            <div>
+              <input value="${esc(item.name)}" onchange="_paBatchQueue[${idx}].name=this.value" style="margin:0;padding:4px 8px;font-size:0.84rem;" />
+              <div class="mono" style="font-size:0.7rem;color:var(--muted);margin-top:2px;">${esc(item.glb.name)} (${Math.round(item.glb.size / 1024)} KB)${item.thumb ? ' · 已配对预览图' : ''}</div>
+            </div>
+            <select onchange="_paBatchQueue[${idx}].category=this.value" style="margin:0;padding:4px 6px;font-size:0.8rem;">
+              <option value="temperate" ${item.category === 'temperate' ? 'selected' : ''}>温带</option>
+              <option value="tropical" ${item.category === 'tropical' ? 'selected' : ''}>热带</option>
+              <option value="shrub_grass" ${item.category === 'shrub_grass' ? 'selected' : ''}>灌木和草</option>
+              <option value="rock" ${item.category === 'rock' ? 'selected' : ''}>石头</option>
+            </select>
+            <select onchange="_paBatchQueue[${idx}].layer=this.value" style="margin:0;padding:4px 6px;font-size:0.8rem;">
+              <option value="tree" ${item.layer === 'tree' ? 'selected' : ''}>乔木</option>
+              <option value="shrub" ${item.layer === 'shrub' ? 'selected' : ''}>灌木</option>
+              <option value="grass" ${item.layer === 'grass' ? 'selected' : ''}>草本</option>
+              <option value="rock" ${item.layer === 'rock' ? 'selected' : ''}>石头</option>
+            </select>
+            <div style="text-align:center;">${statusHtml}</div>
+            <button class="btn sm danger" type="button" onclick="removeBatchQueueItem(${idx})">移除</button>
+          </div>`;
+      }).join('');
+    }
+
+    async function uploadPrivateAssetBatch() {
+      const btn = document.getElementById('paBatchUploadBtn');
+      const prog = document.getElementById('paBatchProgress');
+      const minSpacing = document.getElementById('paMinSpacing')?.value || '2.5';
+      const scaleMin = document.getElementById('paScaleMin')?.value || '0.85';
+      const scaleMax = document.getElementById('paScaleMax')?.value || '1.20';
+      const sink = document.getElementById('paSink')?.value || '0.15';
+
+      if (btn) btn.disabled = true;
+      let okCount = 0;
+      let failCount = 0;
+      const targets = _paBatchQueue.filter(x => x.status !== 'done');
+      for (let i = 0; i < targets.length; i++) {
+        const item = targets[i];
+        item.status = 'uploading';
+        item.error = '';
+        if (prog) prog.textContent = `正在批量上传 (${i + 1}/${targets.length})：${item.name} ...`;
+        renderPrivateAssetBatchQueue();
+        try {
+          const fd = new FormData();
+          fd.append('name', (item.name || _prettyAssetName(item.glb.name)).trim());
+          fd.append('category', item.category || 'temperate');
+          fd.append('layer', item.layer || 'tree');
+          fd.append('min_spacing', minSpacing);
+          fd.append('scale_min', scaleMin);
+          fd.append('scale_max', scaleMax);
+          fd.append('sink', sink);
+          fd.append('glb_file', item.glb);
+          if (item.thumb) fd.append('thumb_file', item.thumb);
+          const res = await fetch(baseUrl() + '/api/v1/inrealm/owner/private-assets', {
+            method: 'POST',
+            headers: authHeaders(false),
+            body: fd,
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+          item.status = 'done';
+          okCount++;
+        } catch (e) {
+          item.status = 'error';
+          item.error = e.message || String(e);
+          failCount++;
+        }
+        renderPrivateAssetBatchQueue();
+      }
+      if (prog) prog.textContent = `批量上传完成：成功 ${okCount} 项${failCount ? `，失败 ${failCount} 项` : ''}`;
+      toast(`批量入库完成：成功 ${okCount} 项${failCount ? `，失败 ${failCount} 项` : ''}`);
+      await loadPrivateAssets(true);
+      renderPrivateAssetBatchQueue();
     }
 
   </script>
