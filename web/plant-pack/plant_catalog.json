@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "baseUrl": "https://inrealm.cc/plant-pack/",
-  "generatedAt": "2026-12-31T00:06:06.536Z",
+  "generatedAt": "2027-01-02T12:29:33.900Z",
   "plants": [
     {
       "id": "pine_tree_01",
@@ -344,6 +344,82 @@
       ],
       "maxTiltDeg": 8,
       "sink": 0.06
+    },
+    {
+      "id": "boulder_01",
+      "name": "自然巨石",
+      "biome": "rock",
+      "layer": "rock",
+      "glb": "models/boulder_01.glb",
+      "thumb": "thumbs/boulder_01.webp",
+      "triangles": 51478,
+      "sizeKB": 2245,
+      "minSpacing": 2.5,
+      "crownRadius": 0.91,
+      "height": 1,
+      "scaleRange": [
+        0.7,
+        1.4
+      ],
+      "maxTiltDeg": 8,
+      "sink": 0.18
+    },
+    {
+      "id": "coast_rocks_01",
+      "name": "海滨礁石",
+      "biome": "rock",
+      "layer": "rock",
+      "glb": "models/coast_rocks_01.glb",
+      "thumb": "thumbs/coast_rocks_01.webp",
+      "triangles": 2125,
+      "sizeKB": 638,
+      "minSpacing": 2.6,
+      "crownRadius": 2,
+      "height": 3.29,
+      "scaleRange": [
+        0.7,
+        1.35
+      ],
+      "maxTiltDeg": 6,
+      "sink": 0.2
+    },
+    {
+      "id": "coast_rocks_02",
+      "name": "叠层岩石",
+      "biome": "rock",
+      "layer": "rock",
+      "glb": "models/coast_rocks_02.glb",
+      "thumb": "thumbs/coast_rocks_02.webp",
+      "triangles": 2124,
+      "sizeKB": 735,
+      "minSpacing": 2.4,
+      "crownRadius": 2,
+      "height": 2.96,
+      "scaleRange": [
+        0.75,
+        1.35
+      ],
+      "maxTiltDeg": 6,
+      "sink": 0.18
+    },
+    {
+      "id": "coast_land_rocks_02",
+      "name": "林地景石",
+      "biome": "rock",
+      "layer": "rock",
+      "glb": "models/coast_land_rocks_02.glb",
+      "thumb": "thumbs/coast_land_rocks_02.webp",
+      "triangles": 1868,
+      "sizeKB": 927,
+      "minSpacing": 2.2,
+      "crownRadius": 2,
+      "height": 1.37,
+      "scaleRange": [
+        0.75,
+        1.35
+      ],
+      "maxTiltDeg": 6,
+      "sink": 0.16
     }
   ]
 }
