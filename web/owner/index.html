@@ -420,7 +420,7 @@
           <h2 style="margin:0;">场景与预设列表（点「Rez Scene」一键换绑）</h2>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button id="sceneTabPublic" class="btn sm" onclick="setSceneListFilter('public')">公用场景 (0)</button>
-            <button id="sceneTabBasic" class="btn sm sec" onclick="setSceneListFilter('basic')">基础场景 Basic (3)</button>
+            <button id="sceneTabBasic" class="btn sm sec" onclick="setSceneListFilter('basic')">基础场景 Basic (0)</button>
             <button id="sceneTabPrivate" class="btn sm sec" onclick="setSceneListFilter('private')">我的预设 / 私人预设 (0)</button>
             <button id="sceneTabImago" class="btn sm sec" onclick="setSceneListFilter('imago')">Imago 独立场景 (0)</button>
             <button id="sceneTabAll" class="btn sm sec" onclick="setSceneListFilter('all')">全部 (0)</button>
@@ -1784,30 +1784,6 @@
       renderScenesTable();
     }
 
-    const BUILTIN_BASIC_SCENES = [
-      {
-        id: 'basic_ocean',
-        title: 'Ocean 海',
-        ground_type: 'ocean',
-        desc: '含 Ocean 海水 & Glass Sea 玻璃海全部控制（波浪 / 泡沫 / 透明度 / 反射 / 色调 / 水位）',
-        capsText: '天空 · 海水 · 天气（无雪）· 时间',
-      },
-      {
-        id: 'basic_land',
-        title: 'Land 陆地',
-        ground_type: 'land_only',
-        desc: '含地形起伏 / 纹理颜色深浅 / 草地密度 / 高度 / 野花控制',
-        capsText: '天空 · 四季 · 天气 · 时间',
-      },
-      {
-        id: 'basic_desert',
-        title: 'Desert 沙漠',
-        ground_type: 'desert',
-        desc: '含地形起伏 / 沙色（白 → 金黄）控制',
-        capsText: '天空 · 天气（无雪）· 时间',
-      },
-    ];
-
     function isBasicSceneRecord(s) {
       const sid = String((s && s.id) || '').toLowerCase();
       const title = String((s && s.title) || '').toLowerCase();
@@ -1817,13 +1793,10 @@
 
     function renderScenesTable() {
       const allScenes = state.scenes || [];
-      const dbBasicScenes = allScenes.filter(s => !s.imago_standalone && isBasicSceneRecord(s));
-      const dbBasicIds = new Set(dbBasicScenes.map(s => String(s.id || '').toLowerCase()));
-      const builtinBasicRows = BUILTIN_BASIC_SCENES.filter(b => !dbBasicIds.has(b.id));
+      const basicScenes = allScenes.filter(s => !s.imago_standalone && isBasicSceneRecord(s));
       const pubScenes = allScenes.filter(s => s.visibility === 'public' && !s.imago_standalone && !isBasicSceneRecord(s));
       const privScenes = allScenes.filter(s => s.visibility !== 'public' && !s.imago_standalone && !isBasicSceneRecord(s));
       const imagoScenes = allScenes.filter(s => Boolean(s.imago_standalone));
-      const totalBasicCount = dbBasicScenes.length + builtinBasicRows.length;
       const tPub = document.getElementById('sceneTabPublic');
       const tBasic = document.getElementById('sceneTabBasic');
       const tPriv = document.getElementById('sceneTabPrivate');
@@ -1834,7 +1807,7 @@
         tPub.className = `btn sm ${sceneListFilter === 'public' ? '' : 'sec'}`;
       }
       if (tBasic) {
-        tBasic.textContent = `基础场景 Basic (${totalBasicCount})`;
+        tBasic.textContent = `基础场景 Basic (${basicScenes.length})`;
         tBasic.className = `btn sm ${sceneListFilter === 'basic' ? '' : 'sec'}`;
       }
       if (tPriv) {
@@ -1846,41 +1819,34 @@
         tImago.className = `btn sm ${sceneListFilter === 'imago' ? '' : 'sec'}`;
       }
       if (tAll) {
-        tAll.textContent = `全部 (${allScenes.length + builtinBasicRows.length})`;
+        tAll.textContent = `全部 (${allScenes.length})`;
         tAll.className = `btn sm ${sceneListFilter === 'all' ? '' : 'sec'}`;
       }
       const list = sceneListFilter === 'public'
         ? pubScenes
         : (sceneListFilter === 'basic'
-          ? dbBasicScenes
+          ? basicScenes
           : (sceneListFilter === 'private'
             ? privScenes
             : (sceneListFilter === 'imago' ? imagoScenes : allScenes)));
       const tbody = document.getElementById('scenesTableBody');
       if (!tbody) return;
-      const builtinHtml = (sceneListFilter === 'basic' || sceneListFilter === 'all')
-        ? builtinBasicRows.map(b => `
-        <tr style="background:rgba(56,189,248,0.04);">
-          <td><strong>${esc(b.title)}</strong><div class="mono">${esc(b.id)}</div></td>
-          <td>Viewer 内置</td>
-          <td><span class="badge info">${esc(b.ground_type)} · 程序化基础地形</span><div style="font-size:0.72rem;color:var(--muted);margin-top:3px;">${esc(b.desc)}</div><div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">能力：${esc(b.capsText)}</div></td>
-          <td><span class="badge ok">built-in</span></td>
-          <td><span class="badge info">Basic · L$25/周</span></td>
-          <td>Viewer 端</td>
-          <td><span style="font-size:0.74rem;color:var(--muted);">随 Viewer 内置，在「官方场景 → 基础场景」切换</span></td>
-        </tr>`).join('')
-        : '';
-      const dbRowsHtml = list.map(s => {
+      tbody.innerHTML = list.map(s => {
         const mc = Number(s.model_count || 0);
         const gt = s.ground_type || '-';
+        const isBasic = isBasicSceneRecord(s);
         const contentBadge = mc > 0
           ? `<span class="badge ok">${esc(gt)} · ${mc} 个 GLB</span>`
-          : `<span class="badge warn">${esc(gt)} · 0 个 GLB（空）</span>`;
+          : (isBasic
+            ? `<span class="badge info">${esc(gt)} · 基础地形</span>`
+            : `<span class="badge warn">${esc(gt)} · 0 个 GLB（空）</span>`);
         const typeBadge = s.imago_standalone
           ? '<span class="badge info">Imago 独立</span>'
-          : (s.visibility === 'public'
-            ? '<span class="badge ok">公用场景</span>'
-            : '<span class="badge warn">我的预设</span>');
+          : (isBasic
+            ? '<span class="badge info">Basic · L$25/周</span>'
+            : (s.visibility === 'public'
+              ? '<span class="badge ok">公用场景</span>'
+              : '<span class="badge warn">我的预设</span>'));
         const creator = s.creator_name || '管理员';
         const caps = s.capabilities || { sky: true, ocean: true, lake: false, river: false, river_lake: false, season: false, wind: false, foliage_scale: false };
         const capLabels = [
@@ -1929,7 +1895,7 @@
         </tr>
       `;
       }).join('');
-      tbody.innerHTML = (builtinHtml + dbRowsHtml) || `<tr><td colspan="7" class="mono">${sceneListFilter === 'private' ? '暂无用户保存的私人预设。' : (sceneListFilter === 'imago' ? '暂无 Imago 独立场景，可在任意场景行点击「创建到 Imago」。' : '暂无场景。')}</td></tr>`;
+      tbody.innerHTML = dbRowsHtml || `<tr><td colspan="7" class="mono">${sceneListFilter === 'basic' ? '暂无基础场景，请先部署最新后端 (inrealm2-api) 自动初始化 Ocean / Land / Desert。' : (sceneListFilter === 'private' ? '暂无用户保存的私人预设。' : (sceneListFilter === 'imago' ? '暂无 Imago 独立场景，可在任意场景行点击「创建到 Imago」。' : '暂无场景。'))}</td></tr>`;
     }
 
     function renderAll() {
