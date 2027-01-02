@@ -1850,7 +1850,9 @@
           <td>rev ${s.current_revision}</td>
           <td>
             <div class="action-btns">
-              ${s.status !== 'published' ? `<button class="btn sm" style="background:#16a34a;color:#fff;" onclick="publishDraftScene('${esc(s.id)}', '${esc(s.title)}')">发布 (Publish)</button>` : ''}
+              ${s.status !== 'published'
+                ? `<button class="btn sm" style="background:#16a34a;color:#fff;" onclick="publishDraftScene('${esc(s.id)}', '${esc(s.title)}')">发布</button>`
+                : `<button class="btn sm" style="background:#d97706;color:#fff;" onclick="unpublishScene('${esc(s.id)}', '${esc(s.title)}')">下架</button>`}
               ${imagoActionBtns}
               <button class="btn sm sec" onclick="openEditSceneCaps('${esc(s.id)}')">编辑能力</button>
               <button class="btn sm sec" onclick="startRenameScene('${esc(s.id)}', '${esc(s.title)}')">Rename</button>
@@ -1858,7 +1860,6 @@
               <button class="btn sm" onclick="rezScene('${esc(s.id)}', '${esc(s.title)}')">Rez Scene</button>
               <button class="btn sm sec" onclick="exportSceneZip('${esc(s.id)}', '${esc(s.title)}', ${s.current_revision})">导出 ZIP</button>
               <button class="btn sm sec" onclick="startReplaceSceneZip('${esc(s.id)}', '${esc(s.title)}')">替换 ZIP</button>
-              <button class="btn sm sec" onclick="previewScene('${esc(s.id)}', ${s.current_revision})">预览</button>
               <button class="btn sm danger" onclick="deleteScene('${esc(s.id)}')">删除</button>
             </div>
           </td>
@@ -2223,6 +2224,20 @@
         await refreshAll();
       } catch (err) {
         toast(err.message || '发布失败');
+      }
+    }
+
+    async function unpublishScene(sceneId, sceneTitle) {
+      try {
+        await api(`/api/v1/scenes/${encodeURIComponent(sceneId)}`, {
+          method: 'PATCH',
+          headers: authHeaders(true),
+          body: JSON.stringify({ status: 'draft' }),
+        });
+        toast(`已下架为草稿：${sceneTitle || sceneId}`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message || '下架失败');
       }
     }
 
