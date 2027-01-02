@@ -1045,19 +1045,23 @@
 
         <div class="grid-2">
           <div>
-            <label>DeepSeek API Key（留空保存将保留现有 Key）</label>
+            <label>DeepSeek API Key（留空保存将保留现有 Key · <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer" style="color:#93c5fd;">前往申请 Key ↗</a>）</label>
             <input id="aiHelpApiKeyInput" type="password" autocomplete="off" placeholder="输入新的 sk-... 密钥（已保存时无需重复输入）" />
           </div>
           <div>
-            <label>API Base URL</label>
+            <label>API Base URL（OpenAI 兼容接口）</label>
             <input id="aiHelpBaseUrl" placeholder="https://api.deepseek.com" value="https://api.deepseek.com" />
           </div>
         </div>
 
         <div class="grid-2">
           <div>
-            <label>模型名称（Model）</label>
-            <input id="aiHelpModelName" placeholder="deepseek-chat" value="deepseek-chat" />
+            <label>模型名称（Model · 推荐 <code>deepseek-flash</code>）</label>
+            <input id="aiHelpModelName" list="aiHelpModelPresets" placeholder="deepseek-flash" value="deepseek-flash" />
+            <datalist id="aiHelpModelPresets">
+              <option value="deepseek-flash">deepseek-flash（快、省 Token，推荐用于用户指南问答）</option>
+              <option value="deepseek-v4-pro">deepseek-v4-pro（高推理能力）</option>
+            </datalist>
           </div>
           <div>
             <label>单次最大回复 Token（64 ~ 1024）</label>
@@ -3318,7 +3322,7 @@
       _defaultUserGuideCache = cfg.default_user_guide_markdown || _defaultUserGuideCache;
       document.getElementById('aiHelpEnabled').checked = !!cfg.enabled;
       document.getElementById('aiHelpBaseUrl').value = cfg.api_base_url || 'https://api.deepseek.com';
-      document.getElementById('aiHelpModelName').value = cfg.model_name || 'deepseek-chat';
+      document.getElementById('aiHelpModelName').value = cfg.model_name || 'deepseek-flash';
       document.getElementById('aiHelpMaxTokens').value = cfg.max_tokens || 350;
       document.getElementById('aiHelpRefusalMsg').value = cfg.refusal_message || '';
       document.getElementById('aiHelpUserGuide').value = cfg.user_guide_markdown || '';
@@ -3354,7 +3358,7 @@
           enabled: document.getElementById('aiHelpEnabled').checked,
           provider: 'deepseek',
           api_base_url: document.getElementById('aiHelpBaseUrl').value.trim() || 'https://api.deepseek.com',
-          model_name: document.getElementById('aiHelpModelName').value.trim() || 'deepseek-chat',
+          model_name: document.getElementById('aiHelpModelName').value.trim() || 'deepseek-flash',
           max_tokens: parseInt(document.getElementById('aiHelpMaxTokens').value, 10) || 350,
           user_guide_markdown: document.getElementById('aiHelpUserGuide').value,
           refusal_message: document.getElementById('aiHelpRefusalMsg').value.trim(),
@@ -3383,7 +3387,7 @@
           enabled: document.getElementById('aiHelpEnabled').checked,
           provider: 'deepseek',
           api_base_url: document.getElementById('aiHelpBaseUrl').value.trim() || 'https://api.deepseek.com',
-          model_name: document.getElementById('aiHelpModelName').value.trim() || 'deepseek-chat',
+          model_name: document.getElementById('aiHelpModelName').value.trim() || 'deepseek-flash',
           max_tokens: parseInt(document.getElementById('aiHelpMaxTokens').value, 10) || 350,
           clear_api_key: true,
         };
